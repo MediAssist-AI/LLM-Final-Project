@@ -1,0 +1,136 @@
+"""Compose the application services. The medical index is owned by rag.service."""
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from time import perf_counter
+from typing import Protocol
+
+from dotenv import load_dotenv
+
+from app.mock_rag import MockRAGService
+from app.model_client import QwenClient
+from document.service import DocumentService
+from shared.contracts import AnswerResult, ErrorInfo, Evidence, RetrievalResult, SummaryResult
+
+
+class RAG(Protocol):
+    def answer_question(self, query: str) -> AnswerResult: ...
+    def search_medical_knowledge(self, query: str, top_k: int = 5) -> RetrievalResult: ...
+    def get_source_evidence(self, source_id: str) -> Evidence | None: ...
+
+
+_MESSAGES = {
+    "INVALID_INPUT": "请检查输入内容。",
+    "INDEX_UNAVAILABLE": "医学知识库尚未就绪，请检查 RAG 服务与索引。",
+    "MODEL_OUTPUT_INVALID": "回答的引用无法与本次证据对应，请重试。",
+    "INTERNAL_ERROR": "处理失败，请稍后重试。",
+}
+
+
+class BackendError(Exception):
+    def __init__(self, code: str):
+        super().__init__(_MESSAGES[code])
+        self.code = code
+
+    def info(self) -> ErrorInfo:
+        return {"code": self.code, "message": str(self), "retryable": self.code != "INVALID_INPUT"}
+
+
+def cited_evidence(answer: AnswerResult) -> list[Evidence]:
+    """Return cited sources in citation order. Reject ambiguous or missing IDs."""
+    if answer["status"] != "ok":
+        return []
+    try:
+        evidence = answer["evidence"]
+        by_id = {item["source_id"]: item for item in evidence}
+        citations = answer["citations"]
+        if (not isinstance(citations, list) or not citations or len(by_id) != len(evidence)
+                or not all(isinstance(item, str) and item for item in citations)):
+            raise BackendError("MODEL_OUTPUT_INVALID")
+        sources = [by_id[source_id] for source_id in dict.fromkeys(citations)]
+        for source in sources:
+            if (type(source["page"]) is not int or source["page"] < 1
+                    or not source["document_title"].strip() or not source["text"].strip()):
+                raise BackendError("MODEL_OUTPUT_INVALID")
+        return sources
+    except (AttributeError, KeyError, TypeError):
+        raise BackendError("MODEL_OUTPUT_INVALID") from None
+
+
+@dataclass
+class AppBackend:
+    rag: RAG | None
+    documents: DocumentService
+
+    def _knowledge_base(self) -> RAG:
+        if self.rag is None:
+            raise BackendError("INDEX_UNAVAILABLE")
+        return self.rag
+
+    def answer_question(self, query: str) -> AnswerResult:
+        start = perf_counter()
+        try:
+            if not isinstance(query, str) or not query.strip():
+                raise BackendError("INVALID_INPUT")
+            result = self._knowledge_base().answer_question(query.strip())
+            cited_evidence(result)
+            return result
+        except BackendError as exc:
+            error = exc.info()
+        except OSError:
+            error = BackendError("INDEX_UNAVAILABLE").info()
+        except Exception:
+            error = BackendError("INTERNAL_ERROR").info()
+        return {
+            "status": "error", "answer": "", "citations": [], "evidence": [],
+            "insufficient_evidence": False, "error": error,
+            "latency_ms": (perf_counter() - start) * 1000,
+        }
+
+    def search_medical_knowledge(self, query: str, top_k: int = 5) -> RetrievalResult:
+        start = perf_counter()
+        query = query.strip() if isinstance(query, str) else ""
+        try:
+            if not query or type(top_k) is not int or not 1 <= top_k <= 20:
+                raise BackendError("INVALID_INPUT")
+            return self._knowledge_base().search_medical_knowledge(query, top_k)
+        except BackendError as exc:
+            error = exc.info()
+        except OSError:
+            error = BackendError("INDEX_UNAVAILABLE").info()
+        except Exception:
+            error = BackendError("INTERNAL_ERROR").info()
+        return {"status": "error", "query": query, "evidence": [], "error": error,
+                "latency_ms": (perf_counter() - start) * 1000}
+
+    def get_source_evidence(self, source_id: str) -> Evidence | None:
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise BackendError("INVALID_INPUT")
+        try:
+            return self._knowledge_base().get_source_evidence(source_id.strip())
+        except BackendError:
+            raise
+        except OSError:
+            raise BackendError("INDEX_UNAVAILABLE") from None
+        except Exception:
+            raise BackendError("INTERNAL_ERROR") from None
+
+    def summarize_document(self, file: bytes, filename: str = "uploaded.pdf") -> SummaryResult:
+        return self.documents.summarize_document(file, filename)
+
+
+def build_backend(mock_rag: bool = False) -> AppBackend:
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
+    client = QwenClient.from_env()
+    documents = DocumentService(model_client=client)
+    if mock_rag:
+        return AppBackend(MockRAGService(), documents)
+    try:
+        from rag.service import RAGService
+
+        rag = RAGService(model_client=client, index_dir=os.getenv("INDEX_DIR", "data/index"))
+    except (ImportError, OSError, RuntimeError):
+        # FAISS can raise RuntimeError while opening an index. Keep PDF processing available.
+        rag = None
+    return AppBackend(rag, documents)

@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local configuration, source PDFs, generated indexes and model weights
+.env.*
+!.env.example
+/data/
+/uploads/
+/models/
+/.cache/
