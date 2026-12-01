@@ -231,3 +231,11 @@ data/processed/pages.jsonl
 
 # FAISS indexes
 data/index/
+
+# Medical knowledge base data
+data/raw/
+data/processed/
+data/index/
+
+# Private configuration
+.env
