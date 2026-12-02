@@ -237,5 +237,9 @@ data/raw/
 data/processed/
 data/index/
 
+/data/review_preview/
+
+
+
 # Private configuration
 .env
