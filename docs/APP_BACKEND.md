@@ -1,6 +1,6 @@
 # app-backend 联调手册
 
-本分支对照团队的 v1.0 接口草案实现 Streamlit 页面、应用编排和上传 PDF 摘要，并对接冯梁接管的共享模型客户端。字段与状态以 [INTERFACE_SPEC.md](INTERFACE_SPEC.md) 为准，类型定义见 [shared/contracts.py](../shared/contracts.py)。
+运行以下命令时，请在 `app-backend` 分支的仓库根目录操作。`main` 上的这份手册供团队查阅。接口字段以[公共规范](INTERFACE_SPEC.md)和 [app-backend 的 Python 类型定义](https://github.com/UTL-cpu/LLM-Final-Project/blob/app-backend/shared/contracts.py)为准。
 
 ## 部署端口
 
@@ -57,4 +57,34 @@ python -m venv .venv
 - **文档联调**　上传一份公开或虚构的文字型 PDF，验证要点的页码能回到原文。在线模式调用共享模型，离线演示模式按真实页码摘录。
 - **端口冲突**　如 8501 正在运行其他应用，在上述启动命令末尾添加 `--server.port 8502`，打开 `http://127.0.0.1:8502`。
 
-展示页、二维码、备用录屏与部署步骤见[应用部署与演示](DEPLOYMENT.md)。
+## 两端如何独立验收
+
+**模型端先验连接。** 从仓库根目录运行下列脚本。请在本机环境或根目录 `.env` 填入模型配置。脚本只打印状态、模型名、耗时及错误码。
+
+```python
+from dotenv import load_dotenv
+from app.model_client import QwenClient
+
+load_dotenv(".env", override=False)
+reply = QwenClient.from_env().generate([{"role": "user", "content": "只回复 OK"}])
+print(reply["status"], reply["model"], reply["latency_ms"], (reply["error"] or {}).get("code"))
+```
+
+**RAG 端再验来源。** 在集成环境运行下面的 Python 代码，输入随该版索引提供的有据问题。通过后再输入一个资料未覆盖的问题，预期 `status == "insufficient_evidence"`、`citations == []`。若先看到 `INDEX_UNAVAILABLE`，请检查 RAG 包、`INDEX_DIR` 和元数据版本。
+
+```python
+from app.backend import build_backend, cited_evidence
+
+backend = build_backend(mock_rag=False)
+answer = backend.answer_question(input("有据问题："))
+assert answer["status"] == "ok", (answer["status"], answer["error"])
+for item in cited_evidence(answer):
+    source = backend.get_source_evidence(item["source_id"])
+    assert source and all(source[k] == item[k] for k in ("document_id", "page", "text"))
+missing = backend.answer_question(input("资料未覆盖的问题："))
+assert missing["status"] == "insufficient_evidence" and missing["citations"] == []
+```
+
+**应用与演示端可先离线验收。** 打开 `http://127.0.0.1:8501/?demo=1`，点击示例问题后，在「证据工具」查询 `demo-p001-c001`；在「PDF 摘要」使用两页示例，核对两个物理页号。切换到在线模式后用同一份公开或虚构 PDF 验收真实模型输出。在线须记录模型 ID、索引版本和实际结果，离线测试仅核对交互与数据契约。
+
+展示页、二维码、备用录屏与部署步骤见 `app-backend` 分支的 `docs/DEPLOYMENT.md`。
