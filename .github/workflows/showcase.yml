@@ -1,0 +1,40 @@
+name: Publish project showcase
+on:
+  workflow_dispatch:
+    inputs:
+      demo_url:
+        description: "Public Streamlit URL (leave empty for the recorded demo)"
+        required: false
+        type: string
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: python -m pip install segno==1.6.6
+      - name: Build page and QR
+        shell: bash
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.base_url }}
+          DEMO_URL: ${{ inputs.demo_url }}
+        run: |
+          args=(--output _site --page-url "$PAGE_URL")
+          if [[ -n "$DEMO_URL" ]]; then args+=(--demo-url "$DEMO_URL"); fi
+          python scripts/build_showcase.py "${args[@]}"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

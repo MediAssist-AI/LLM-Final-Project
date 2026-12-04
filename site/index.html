@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediAssist AI · 项目演示</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:light}body{margin:0;background:#f5f7f3;color:#182f2b;font:16px/1.7 system-ui,"Microsoft YaHei",sans-serif}
+main,nav{max-width:1040px;margin:auto;padding:0 6%}header{border-bottom:1px solid #d3dbd4}nav,.links{display:flex;align-items:center;justify-content:space-between;gap:1rem}nav{min-height:64px}a{color:#11644e;text-underline-offset:.24em}h1{font-size:clamp(2.8rem,7vw,5.6rem);line-height:1.02;letter-spacing:-.055em;margin:.4em 0 .2em}h2{font-size:1.4rem;margin:0}p{margin:.6em 0 1.2em}.lead{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2rem;padding:3rem 0 2rem}.lead p{font-size:1.1rem;max-width:38em}.button{background:#105b49;color:white;padding:.65em 1.1em;border-radius:.45em;text-decoration:none;display:inline-block}.qr{margin:0;text-align:center}.qr img{width:120px;height:120px;display:block}.qr figcaption,footer{font-size:.85rem;color:#47635a}article{padding:1.6rem 0;border-top:1px solid #c6d4ca}video{width:100%;display:block;background:#142a22;border-radius:8px}.links{justify-content:start;flex-wrap:wrap}footer{padding:1rem 0 2rem}@media(max-width:600px){.lead{grid-template-columns:1fr;gap:1rem;padding:1rem 0 2rem}.qr{justify-self:start}.qr img{width:90px;height:90px}}
+</style></head><body><header><nav><b>MediAssist AI</b><a href="https://github.com/UTL-cpu/LLM-Final-Project/tree/app-backend">项目源码 ↗</a></nav></header>
+<main><section class="lead"><div><h1>MediAssist AI</h1><p>面向 2 型糖尿病健康教育的资料助手。阅读问答引用、核对 PDF 摘要里的每一页。</p>
+<div class="links"><a class="button" href="{{DEMO_LINK}}">{{DEMO_LABEL}}</a><a href="#walkthrough">观看操作录屏 ↓</a></div></div>
+<figure class="qr"><img src="demo-qr.png" alt="演示入口二维码"><figcaption>{{QR_LABEL}}</figcaption></figure></section>
+<article id="walkthrough"><h2>操作演示</h2><p>虚构资料演示问答、证据不足提示、来源核对和两页 PDF 上传。录屏使用离线摘录。</p>
+<video controls preload="metadata" playsinline src="walkthrough.mp4" aria-label="应用界面实际操作录屏"></video></article>
+<footer>仅用于一般健康教育和资料阅读。请使用公开资料或虚构文件。</footer></main></body></html>

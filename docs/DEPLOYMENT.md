@@ -1,0 +1,40 @@
+# 应用部署与演示（分工 V2）
+
+## 启动交互应用
+
+从仓库根目录在 Python 3.11 环境运行：
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run app/frontend.py
+```
+
+打开 `http://127.0.0.1:8501/?demo=1` 可直接演练。离线问答使用虚构资料，文档处理仍执行真实 PDF 校验和页面解析，随后按页摘录。关闭侧栏「离线演示」即可使用配置的真实服务。切换模式清除上一次问答和摘要结果。
+
+| 操作 | 可以核对的结果 |
+| --- | --- |
+| 点击示例问题，展开「查看引用原文」 | 来源编号、文件名、第 1 页和引用原文 |
+| 输入示例以外的问题 | 显示证据不足，不生成补充回答 |
+| 在「证据工具」用编号查询或按问题检索 | 查到原文，或显示未找到、非法输入、服务不可用等状态 |
+| 在「PDF 摘要」下载两页示例并上传，或直接使用内置示例 | 显示文件名、按页要点及原文第 1、2 页；更换文件清除上次摘要 |
+| 点击「清空本次会话」 | 问答记录、上传文件和摘要清空 |
+
+## 托管 Streamlit
+
+使用 Streamlit Community Cloud 时选择包含这些改动的仓库分支，入口填 `app/frontend.py`，Python 选 3.11，安装根目录的 `requirements.txt`。把部署方提供的模型配置放在平台 Secrets（顶层的 `QWEN_BASE_URL`、`QWEN_MODEL` 和按需的 `QWEN_API_KEY`）。自托管运行 `python -m streamlit run app/frontend.py --server.address 0.0.0.0 --server.port 8501`，由平台提供 HTTPS 和 WebSocket 转发。部署后检验 `/_stcore/health` 及上述两条用户流程。单独安装本分支即可提供离线演示；真实问答还需冯梁提供的 RAG 包、依赖和索引。
+
+## GitHub Pages、入口和二维码
+
+展示页从 `site/` 构建，包含浏览器实际操作录屏。构建时用同一个目标地址生成入口与二维码。下面的命令预览本机部署，回环地址二维码仅用于本机验收：
+
+```sh
+python -m pip install segno==1.6.6
+python scripts/build_showcase.py --output _site --page-url http://127.0.0.1:8511 --demo-url http://127.0.0.1:8501/?demo=1
+python -m http.server 8511 --bind 127.0.0.1 --directory _site
+```
+
+公开发布时，在仓库 Pages 设置中选择 **GitHub Actions**。工作流进入默认分支后，手动运行 **Publish project showcase**，选择包含展示页的分支，填入实际可访问的 HTTPS Demo 地址。工作流只上传生成的静态文件。如果还没有公网应用地址，留空即可用展示页内的实机录屏作入口，二维码指向同一录屏。手机扫码联调需要手机可达的公网或局域网地址。离线时可直接播放 `site/walkthrough.mp4`。
+
+## 所有权与联调边界
+
+冯梁接管已有的 `app/model_client.py`、Qwen 服务选型和配置，并负责 RAG 与评估。学长在 `app/backend.py` 注入客户端与服务，维护交互、PDF 摘要、工具路由和应用部署。工具面板由用户选择检索或来源查询，每次提交执行一个工具；错误沿用原服务状态，用户可修改参数重试或回到问答。此演示不使用模型自主选工具。

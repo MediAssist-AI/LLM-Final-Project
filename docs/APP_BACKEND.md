@@ -1,6 +1,6 @@
 # app-backend 联调手册
 
-本分支对照团队的 v1.0 接口草案实现 Streamlit 页面、应用编排、共享模型客户端和上传 PDF 摘要。字段与状态以 [INTERFACE_SPEC.md](INTERFACE_SPEC.md) 为准，类型定义见 [shared/contracts.py](../shared/contracts.py)。
+本分支对照团队的 v1.0 接口草案实现 Streamlit 页面、应用编排和上传 PDF 摘要，并对接冯梁接管的共享模型客户端。字段与状态以 [INTERFACE_SPEC.md](INTERFACE_SPEC.md) 为准，类型定义见 [shared/contracts.py](../shared/contracts.py)。
 
 ## 部署端口
 
@@ -20,7 +20,7 @@
 
 | 调用方 → 提供方 | Python 接口 | 联调约定 |
 | --- | --- | --- |
-| RAG、Document → 应用侧共享 Qwen 客户端 | `generate(messages, config=None) -> GenerationResult` | 接受 `system/user/assistant` 文本消息。默认温度 0.1、最大输出 1024 tokens、60 秒超时。返回原始 `text`、`model` 与结构化状态，交由业务模块解析。 |
+| RAG、Document → 冯梁维护的共享 Qwen 客户端 | `generate(messages, config=None) -> GenerationResult` | 接受 `system/user/assistant` 文本消息。默认温度 0.1、最大输出 1024 tokens、60 秒超时。返回原始 `text`、`model` 与结构化状态，交由业务模块解析。 |
 | Backend / RAG → rag-core | `search_medical_knowledge(query, top_k=5) -> RetrievalResult` | 非空查询，`top_k` 为 1–20。真实检索由 rag-core 提供，证据按相似度降序。空结果与索引故障分别走 `insufficient_evidence` 和 `INDEX_UNAVAILABLE`。 |
 | UI → Backend → rag-core | `answer_question(query) -> AnswerResult` | 单轮输入。rag-core 负责检索、提示词、证据及医学边界判断。应用按状态展示，只展开 `citations` 实际引用的 `evidence`，成功答复含未知或缺失引用时返回 `MODEL_OUTPUT_INVALID`。 |
 | UI → Backend → Document | `summarize_document(file: bytes, filename="uploaded.pdf") -> SummaryResult` | 调用方传 `uploaded_file.getvalue()`。默认最多 10 MiB、30 页，接受有文字层的 PDF。输出 `document_title`、`summary`、`key_points=[{"text": ..., "pages": [1]}]`。逐批校验页码，失败时不展示部分摘要。 |
@@ -52,7 +52,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run app/frontend.py
 ```
 
-- **离线问答联调**　开启界面中的 Mock RAG，输入“示例资料的主题是什么？”，核对 `demo-p001-c001`、第 1 页和对应原文。其他问题返回证据不足。Mock 使用虚构文本，仅验证接口。
+- **离线问答联调**　开启侧栏「离线演示」，输入“示例资料的主题是什么？”，核对 `demo-p001-c001`、第 1 页和对应原文。其他问题返回证据不足。Mock 使用虚构文本，仅验证接口。
 - **真实问答联调**　关闭 Mock，准备队友的 `rag.service`、对应索引和模型配置。索引或模块缺失会显示知识库未就绪。
-- **文档联调**　上传一份公开或虚构的文字型 PDF，验证要点的页码能回到原文。此流程独立调用模型，切换 Mock RAG 只影响问答。离线测试以注入的模拟模型覆盖摘要流程。
+- **文档联调**　上传一份公开或虚构的文字型 PDF，验证要点的页码能回到原文。在线模式调用共享模型，离线演示模式按真实页码摘录。
 - **端口冲突**　如 8501 正在运行其他应用，在上述启动命令末尾添加 `--server.port 8502`，打开 `http://127.0.0.1:8502`。
+
+展示页、二维码、备用录屏与部署步骤见[应用部署与演示](DEPLOYMENT.md)。

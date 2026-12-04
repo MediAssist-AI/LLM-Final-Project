@@ -8,6 +8,7 @@ from typing import Protocol
 
 from dotenv import load_dotenv
 
+from app.demo import DemoDocumentModel
 from app.mock_rag import MockRAGService
 from app.model_client import QwenClient
 from document.service import DocumentService
@@ -23,6 +24,7 @@ class RAG(Protocol):
 _MESSAGES = {
     "INVALID_INPUT": "请检查输入内容。",
     "INDEX_UNAVAILABLE": "医学知识库尚未就绪，请检查 RAG 服务与索引。",
+    "MODEL_TIMEOUT": "模型响应超时，请稍后重试。",
     "MODEL_OUTPUT_INVALID": "回答的引用无法与本次证据对应，请重试。",
     "INTERNAL_ERROR": "处理失败，请稍后重试。",
 }
@@ -78,6 +80,8 @@ class AppBackend:
             return result
         except BackendError as exc:
             error = exc.info()
+        except TimeoutError:
+            error = BackendError("MODEL_TIMEOUT").info()
         except OSError:
             error = BackendError("INDEX_UNAVAILABLE").info()
         except Exception:
@@ -117,12 +121,20 @@ class AppBackend:
             raise BackendError("INTERNAL_ERROR") from None
 
     def summarize_document(self, file: bytes, filename: str = "uploaded.pdf") -> SummaryResult:
-        return self.documents.summarize_document(file, filename)
+        started = perf_counter()
+        try:
+            return self.documents.summarize_document(file, filename)
+        except TimeoutError:
+            code = "MODEL_TIMEOUT"
+        except Exception:
+            code = "INTERNAL_ERROR"
+        return {"status": "error", "document_title": "", "summary": "", "key_points": [],
+                "latency_ms": (perf_counter() - started) * 1000, "error": BackendError(code).info()}
 
 
 def build_backend(mock_rag: bool = False) -> AppBackend:
     load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
-    client = QwenClient.from_env()
+    client = DemoDocumentModel() if mock_rag else QwenClient.from_env()
     documents = DocumentService(model_client=client)
     if mock_rag:
         return AppBackend(MockRAGService(), documents)
