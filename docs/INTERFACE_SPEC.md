@@ -1,6 +1,7 @@
 # MediAssist AI — Interface Specification
 
 > Version: 1.0 (proposed contract for team approval)  
+> 分工更新（V2）：冯梁接管现有模型客户端、Qwen API 与推理服务；学长负责应用部署、PDF 摘要、工具编排与展示。签名及状态协议沿用 v1.0。
 > Repository: `UTL-cpu/LLM-Final-Project`  
 > Scope: Type 2 Diabetes Patient Education
 
@@ -12,7 +13,7 @@
 |---|---|---|
 | `rag/` | 冯梁 | 官方资料预处理、知识库、Embedding、检索、Prompt、问答、引用映射 |
 | `evaluation/` | 冯梁 | 测试集、Baseline/RAG 对照实验、指标和失败案例 |
-| `app/` | 学长 | Streamlit、应用服务、Qwen 客户端、异常与展示 |
+| `app/` | 学长 | Streamlit、应用服务、异常与展示（其中现有 model_client.py 由冯梁接管） |
 | `document/` | 学长 | 用户上传 PDF 的独立解析、结构化摘要和引用 |
 | `agent/` | 学长 | 可选 Agent/Skill/Tool Calling |
 | `shared/`、`docs/`、`tests/` | 共同 | 数据协议、接口变更与联调测试 |
@@ -132,7 +133,17 @@ class ModelClient(Protocol):
 
 ## 4. 五个核心接口
 
-### 4.1 `generate(messages, config=None)` — 学长
+### 联调交接单（分工 V2）
+
+| 对接内容 | 应用端需要收到什么 | 联调成功的判据 |
+|---|---|---|
+| 模型服务 | 可访问的 API 根地址、实际模型 ID、认证方式和一条公开测试消息。凭据通过本地环境或部署平台配置。文档摘要和 RAG 共用同一个 `ModelClient`。 | `generate` 成功返回非空 `text` 和实际模型名；限流或超时返回结构化错误，调用方可读取 `error.code`。 |
+| 医学知识库与 RAG | 可导入的 `rag.service.RAGService`、对应版本的索引和元数据、一个有据问题及预期的稳定 `source_id`，另附一个资料未覆盖的问题。 | 用有据问题调用 `answer_question`，取一条引用再调 `get_source_evidence`，文件名、物理页码和原文须与本次证据一致。未覆盖的问题返回空引用及 `insufficient_evidence`。 |
+| 应用演示与结果复核 | 从 `app-backend` 使用 Streamlit 和两页虚构示例 PDF。演示人员可从知识问答、证据工具、PDF 摘要三个页面核对结果。 | 检查已引用原文、资料不足提示和摘要第 1、2 页。记录运行模式、应用提交号、实际模型 ID 和索引版本，离线演示单独记录。 |
+
+V2 分工表指定冯梁维护模型客户端和 RAG，学长维护应用和 PDF。上表按交付物组织，方便负责实现、验收或演示的同学各取所需。离线复核命令与在线验收步骤见[联调手册](APP_BACKEND.md)。
+
+### 4.1 `generate(messages, config=None)` — 冯梁维护，学长接入
 
 位置：`app/model_client.py`，实现 `ModelClient` 协议。由应用入口创建实例，并注入 RAGService 和 DocumentService；不在 RAG 内重复实现 Qwen 客户端。
 
@@ -252,7 +263,7 @@ Streamlit → 后端 → RAGService → 检索/Prompt → ModelClient → Qwen �
 
 Streamlit → 后端 → DocumentService → PDF 解析/摘要 Prompt → ModelClient → Qwen → 页码校验 → Streamlit。
 
-后端根据 status 显示不同状态。只展示成功回答中实际引用的证据，可展开查看其原文。不要把所有检索结果自动标记为模型已经引用的资料。Qwen 服务由学长维护，冯梁使用同一接口完成问答和实验。
+后端根据 status 显示不同状态。只展示成功回答中实际引用的证据，可展开查看其原文。不要把所有检索结果自动标记为模型已经引用的资料。Qwen 服务和现有客户端由冯梁维护，应用与实验共用同一接口。
 
 ## 6. 错误处理与隐私
 
@@ -326,7 +337,7 @@ RAG_MIN_SCORE=
 
 ## 11. 当前待确认事项
 
-1. 双方批准本 v1.0 接口（尤其由冯梁负责完整 answer_question，学长只实现共享 Qwen client 和应用编排）。
+1. 双方批准本 v1.0 接口（尤其由冯梁负责完整 answer_question，学长对接共享 Qwen client 并负责应用编排）。
 2. 验证 Qwen 模型 ID、端点和服务权限；明确是否支持所需生成参数。
 3. 在实际机器验证 Python/依赖版本、BGE-M3 资源开销和 FAISS 安装。
 4. 通过验证集确定检索阈值；明确测试集、资料版本和数据授权。
