@@ -4,7 +4,7 @@
 
 MediAssist AI is a university LLM final project that aims to help users understand general healthcare information and patient education documents through a curated medical knowledge base and retrieval-augmented generation (RAG).
 
-> **Project status:** Planning and interface design. Core modules are not yet implemented or validated.  
+> **Project status (app-backend):** The application branch includes a Streamlit UI, an injectable RAG interface, a shared Qwen client and PDF summarization. The live model and medical index still require team integration.
 > **Medical disclaimer:** This educational prototype does not provide medical diagnosis, prescriptions, individualized treatment decisions, or emergency medical care. It is not a substitute for qualified healthcare professionals.
 
 ## Planned features
@@ -74,7 +74,16 @@ Use `main` for the stable version, `rag-core` for RAG development and `app-backe
 
 ## Setup and usage
 
-Setup instructions, a pinned dependency list, configuration examples and run commands will be added after the first working implementation is validated. No working demo is claimed at this stage.
+From the repository root, install the application dependencies and start the UI:
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run app/frontend.py
+```
+
+The UI listens on `127.0.0.1:8501`. Open `/?demo=1` for offline synthetic Q&A and page-cited PDF excerpts. Configure the Qwen service using `.env.example` for PDF summaries. See the [app-backend integration guide](docs/APP_BACKEND.md) for ports, the five service interfaces, test commands and real RAG integration.
+
+See [V2 application deployment and demo](docs/DEPLOYMENT.md) for the interactive demo, GitHub Pages, QR code and recorded walkthrough. Feng Liang maintains the existing shared Qwen client. The app team maintains orchestration, document processing, tools and application hosting.
 
 ## Data and safety
 

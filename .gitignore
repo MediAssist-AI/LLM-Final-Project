@@ -169,8 +169,7 @@ conda-meta/
 # Rope project settings
 .ropeproject
 
-# mkdocs/Zensical documentation
-/site
+# site/ holds the versioned Pages template and recorded walkthrough.
 
 # mypy
 .mypy_cache/
@@ -222,6 +221,14 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+# Local configuration, source PDFs, generated indexes and model weights
+.env.*
+!.env.example
+/data/
+/uploads/
+/models/
+/.cache/
+/_site/
 
 # Raw medical PDFs
 data/raw/*.pdf
