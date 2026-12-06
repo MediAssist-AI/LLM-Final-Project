@@ -229,3 +229,24 @@ __marimo__/
 /models/
 /.cache/
 /_site/
+
+# Raw medical PDFs
+data/raw/*.pdf
+
+# Generated extracted text
+data/processed/pages.jsonl
+
+# FAISS indexes
+data/index/
+
+# Medical knowledge base data
+data/raw/
+data/processed/
+data/index/
+
+/data/review_preview/
+
+
+
+# Private configuration
+.env
