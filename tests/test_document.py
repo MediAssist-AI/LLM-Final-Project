@@ -92,6 +92,13 @@ class DocumentContractTests(unittest.TestCase):
         self.assertEqual(result["error"]["code"], "PDF_TOO_LARGE")
         self.model.generate.assert_not_called()
 
+    def test_temporary_storage_failure_returns_clear_error(self):
+        with patch("document.service.tempfile.TemporaryDirectory", side_effect=OSError("disk full")):
+            result = self.service.summarize_document(make_pdf("storage test"))
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["error"]["code"], "PDF_STORAGE_UNAVAILABLE")
+        self.model.generate.assert_not_called()
+
     def test_later_invalid_citation_discards_partial_summary(self):
         self.model.generate.side_effect = [
             model_response({"summary": "First.", "key_points": [{"text": "First.", "pages": [1]}]}),
