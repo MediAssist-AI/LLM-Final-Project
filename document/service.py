@@ -179,17 +179,36 @@ class DocumentService:
             # Streamlit already holds UploadedFile in memory. Stage it to disk in
             # bounded chunks to avoid creating another full-size Python bytes copy.
             try:
-                with tempfile.TemporaryDirectory(prefix="mediassist-pdf-") as temp_dir:
-                    pdf_path = Path(temp_dir) / "uploaded.pdf"
-                    _copy_upload_to_path(file, pdf_path)
-                    if pdf_path.stat().st_size != size:
-                        raise _DocumentError("PDF_INVALID", "上传文件暂存不完整，请重新上传。")
-                    pages = _read_pages(pdf_path, self.max_pages)
+                temp_dir = tempfile.TemporaryDirectory(prefix="mediassist-pdf-")
             except OSError as exc:
                 raise _DocumentError(
                     "PDF_STORAGE_UNAVAILABLE",
                     "服务器临时存储空间不足，无法处理该 PDF 文件。",
                 ) from exc
+
+            try:
+                pdf_path = Path(temp_dir.name) / "uploaded.pdf"
+                # Only filesystem staging errors are classified as storage failures.
+                _copy_upload_to_path(file, pdf_path)
+                try:
+                    staged_size = pdf_path.stat().st_size
+                except OSError as exc:
+                    raise _DocumentError(
+                        "PDF_STORAGE_UNAVAILABLE",
+                        "服务器临时存储空间不足，无法处理该 PDF 文件。",
+                    ) from exc
+                if staged_size != size:
+                    raise _DocumentError("PDF_INVALID", "上传文件暂存不完整，请重新上传。")
+
+                # Keep PDF parsing outside the filesystem-error handler. A malformed
+                # PDF must remain PDF_INVALID even if Windows reports a cleanup error.
+                pages = _read_pages(pdf_path, self.max_pages)
+            finally:
+                try:
+                    temp_dir.cleanup()
+                except OSError:
+                    # Cleanup is best-effort; never let it mask the actual parse result.
+                    pass
 
             summaries: list[str] = []
             key_points: list[SummaryItem] = []
