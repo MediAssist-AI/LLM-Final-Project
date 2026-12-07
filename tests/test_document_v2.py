@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import pymupdf
 
+from app.demo import DemoDocumentModel
 from document.service_v2 import DocumentSummaryServiceV2
 from shared.contracts import ModelClient
 
@@ -172,6 +173,27 @@ class DocumentSummaryV2Tests(unittest.TestCase):
         result = self.service.summarize_document(stream, "stream.pdf")
         self.assertEqual(result["status"], "ok")
         self.assertEqual(stream.tell(), 3)
+
+    def test_offline_demo_model_supports_direct_and_map_reduce_modes(self):
+        demo_service = DocumentSummaryServiceV2(DemoDocumentModel())
+        direct = demo_service.summarize_document(
+            make_pdf("Offline demo page one.", "Offline demo page two."),
+            "demo.pdf",
+            response_language="zh-CN",
+        )
+        self.assertEqual(direct["status"], "ok")
+        self.assertIn("Offline demonstration", direct["summary"])
+        self.assertEqual(len(direct["key_points"]), 2)
+
+        long_text = "Offline demo page content. " * 40
+        with patch("document.service_v2.DIRECT_MAX_CHARS", 100), patch(
+            "document.service_v2.MAP_CHUNK_CHARS", 300
+        ):
+            mapped = demo_service.summarize_document(
+                make_pdf(long_text, long_text), "demo-long.pdf"
+            )
+        self.assertEqual(mapped["status"], "ok")
+        self.assertIn("Offline demonstration", mapped["summary"])
 
     def test_empty_text_pdf_fails_without_model_call(self):
         result = self.service.summarize_document(make_pdf(""), "blank.pdf")
