@@ -38,3 +38,23 @@ python -m http.server 8511 --bind 127.0.0.1 --directory _site
 ## 所有权与联调边界
 
 冯梁接管已有的 `app/model_client.py`、Qwen 服务选型和配置，并负责 RAG 与评估。学长在 `app/backend.py` 注入客户端与服务，维护交互、PDF 摘要、工具路由和应用部署。工具面板由用户选择检索或来源查询，每次提交执行一个工具；错误沿用原服务状态，用户可修改参数重试或回到问答。此演示不使用模型自主选工具。
+
+
+## Language support and platform documentation
+
+The Streamlit application interface supports English (default), Simplified Chinese, Hong Kong/Macau Traditional Chinese, Spanish, French, Arabic and Russian. The selected language is applied to interface labels, controlled application errors, RAG response instructions and PDF-summary instructions. The offline fixture intentionally contains fictional Chinese source text; source excerpts remain in their original language.
+
+The project showcase at `site/index.html` has its own language selector for the same seven languages. It translates the project description, walkthrough information, QR/demo labels and this deployment explanation. This is the project-controlled alternative for localized help.
+
+The Streamlit **Deploy** dialog and its built-in **Learn more** links are owned by Streamlit/the hosting provider. Their destination pages are external documentation, so this repository cannot force those third-party pages to use the application's selected language. Do not present those external pages as translated by the app.
+
+
+## Large PDF uploads
+
+The PDF uploader is configured for up to **1024 MiB (1 GiB) per file** through the repository-level `.streamlit/config.toml` setting `server.maxUploadSize = 1024`. Restart the Streamlit server after changing this setting. The document service independently enforces the same byte limit.
+
+The PDF workflow still accepts text-based PDFs of at most **30 pages**. The page limit is intentionally retained to bound extraction and model-generation work; a 1 GiB upload limit does not mean that scanned PDFs or arbitrarily long documents are supported.
+
+The frontend passes Streamlit's uploaded file object directly to the backend instead of calling `.getvalue()`. The document service copies the file to a temporary directory in 1 MiB chunks, opens it from disk with PyMuPDF, and removes the temporary file when extraction finishes. This avoids an additional full-size Python bytes copy, but Streamlit itself still holds the uploaded file in server memory.
+
+**Deployment capacity warning:** `server.maxUploadSize` controls the Streamlit upload limit; it does not reserve RAM, temporary disk space, or guarantee that a hosting provider accepts a 1 GiB request. Streamlit Community Cloud may run out of app resources on very large uploads. Test with smaller PDFs first, and use a self-hosted deployment with sufficient memory, disk space, and request limits for files approaching 1 GiB.

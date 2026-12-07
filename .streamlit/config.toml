@@ -1,7 +1,7 @@
 [server]
 address = "127.0.0.1"
 port = 8501
-maxUploadSize = 10
+maxUploadSize = 1024
 
 [browser]
 gatherUsageStats = false

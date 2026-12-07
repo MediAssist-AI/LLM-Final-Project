@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 from dotenv import load_dotenv
 
@@ -16,7 +16,7 @@ from shared.contracts import AnswerResult, ErrorInfo, Evidence, RetrievalResult,
 
 
 class RAG(Protocol):
-    def answer_question(self, query: str) -> AnswerResult: ...
+    def answer_question(self, query: str, response_language: str | None = None) -> AnswerResult: ...
     def search_medical_knowledge(self, query: str, top_k: int = 5) -> RetrievalResult: ...
     def get_source_evidence(self, source_id: str) -> Evidence | None: ...
 
@@ -70,12 +70,12 @@ class AppBackend:
             raise BackendError("INDEX_UNAVAILABLE")
         return self.rag
 
-    def answer_question(self, query: str) -> AnswerResult:
+    def answer_question(self, query: str, response_language: str | None = None) -> AnswerResult:
         start = perf_counter()
         try:
             if not isinstance(query, str) or not query.strip():
                 raise BackendError("INVALID_INPUT")
-            result = self._knowledge_base().answer_question(query.strip())
+            result = self._knowledge_base().answer_question(query.strip(), response_language=response_language)
             cited_evidence(result)
             return result
         except BackendError as exc:
@@ -120,10 +120,10 @@ class AppBackend:
         except Exception:
             raise BackendError("INTERNAL_ERROR") from None
 
-    def summarize_document(self, file: bytes, filename: str = "uploaded.pdf") -> SummaryResult:
+    def summarize_document(self, file: bytes | BinaryIO, filename: str = "uploaded.pdf", response_language: str | None = None) -> SummaryResult:
         started = perf_counter()
         try:
-            return self.documents.summarize_document(file, filename)
+            return self.documents.summarize_document(file, filename, response_language=response_language)
         except TimeoutError:
             code = "MODEL_TIMEOUT"
         except Exception:

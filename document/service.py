@@ -1,11 +1,15 @@
 import json
+import shutil
+import tempfile
 from collections.abc import Iterator
-from pathlib import PureWindowsPath
+from pathlib import Path, PureWindowsPath
 from time import perf_counter
+from typing import BinaryIO
 
 import pymupdf
 
 from shared.contracts import ErrorInfo, Message, ModelClient, SummaryItem, SummaryResult
+from shared.limits import MAX_PDF_PAGES, MAX_PDF_UPLOAD_BYTES, PDF_COPY_CHUNK_BYTES
 
 
 _PROMPT = """概括随附的 PDF 教育资料，仅依据本批页面的正文。
@@ -14,6 +18,7 @@ _PROMPT = """概括随附的 PDF 教育资料，仅依据本批页面的正文�
 仅输出 JSON 对象，含非空字符串 summary 和非空数组 key_points。
 各要点格式为 {"text":"原文支持的要点","pages":[1]}，使用输入提供的物理页号。"""
 _BATCH_CHARS = 12000
+UploadSource = bytes | BinaryIO
 
 
 class _DocumentError(Exception):
@@ -22,9 +27,59 @@ class _DocumentError(Exception):
         super().__init__(message)
 
 
-def _read_pages(data: bytes, max_pages: int) -> list[str]:
+def _upload_size(file: UploadSource) -> int:
+    if isinstance(file, bytes):
+        return len(file)
+    if not all(hasattr(file, attr) for attr in ("read", "seek", "tell")):
+        raise _DocumentError("PDF_INVALID", "请上传有效的 PDF 文件。")
     try:
-        with pymupdf.open(stream=data, filetype="pdf") as pdf:
+        position = file.tell()
+        file.seek(0, 2)
+        size = file.tell()
+        file.seek(position)
+    except (OSError, ValueError, AttributeError) as exc:
+        raise _DocumentError("PDF_INVALID", "无法读取上传文件。") from exc
+    if not isinstance(size, int) or size < 0:
+        raise _DocumentError("PDF_INVALID", "无法读取上传文件大小。")
+    return size
+
+
+def _read_prefix(file: UploadSource, length: int = 1024) -> bytes:
+    if isinstance(file, bytes):
+        return file[:length]
+    try:
+        position = file.tell()
+        file.seek(0)
+        prefix = file.read(length)
+        file.seek(position)
+    except (OSError, ValueError, AttributeError) as exc:
+        raise _DocumentError("PDF_INVALID", "无法读取上传文件。") from exc
+    if not isinstance(prefix, bytes):
+        raise _DocumentError("PDF_INVALID", "上传文件必须为二进制 PDF。")
+    return prefix
+
+
+def _copy_upload_to_path(file: UploadSource, destination: Path) -> None:
+    try:
+        with destination.open("wb") as output:
+            if isinstance(file, bytes):
+                output.write(file)
+            else:
+                position = file.tell()
+                try:
+                    file.seek(0)
+                    shutil.copyfileobj(file, output, length=PDF_COPY_CHUNK_BYTES)
+                finally:
+                    file.seek(position)
+    except OSError as exc:
+        raise _DocumentError("PDF_STORAGE_UNAVAILABLE", "服务器临时存储空间不足，无法处理该 PDF 文件。") from exc
+    except (ValueError, AttributeError) as exc:
+        raise _DocumentError("PDF_INVALID", "无法暂存上传的 PDF 文件。") from exc
+
+
+def _read_pages(path: Path, max_pages: int) -> list[str]:
+    try:
+        with pymupdf.open(str(path)) as pdf:
             if not pdf.is_pdf or pdf.is_repaired or pdf.needs_pass or pdf.metadata.get("encryption"):
                 raise _DocumentError("PDF_INVALID", "请使用完整且未加密的 PDF 文件。")
             if pdf.page_count > max_pages:
@@ -82,12 +137,23 @@ def _parse_summary(text: str, allowed_pages: set[int]) -> tuple[str, list[Summar
 
 
 class DocumentService:
-    def __init__(self, model_client: ModelClient, *, max_bytes: int = 10 * 1024**2, max_pages: int = 30):
+    def __init__(
+        self,
+        model_client: ModelClient,
+        *,
+        max_bytes: int = MAX_PDF_UPLOAD_BYTES,
+        max_pages: int = MAX_PDF_PAGES,
+    ):
         self.model_client = model_client
         self.max_bytes = max_bytes
         self.max_pages = max_pages
 
-    def summarize_document(self, file: bytes, filename: str = "uploaded.pdf") -> SummaryResult:
+    def summarize_document(
+        self,
+        file: UploadSource,
+        filename: str = "uploaded.pdf",
+        response_language: str | None = None,
+    ) -> SummaryResult:
         start = perf_counter()
         title = PureWindowsPath(filename).name if isinstance(filename, str) else ""
         result: SummaryResult = {
@@ -95,19 +161,46 @@ class DocumentService:
             "latency_ms": 0.0, "error": None,
         }
         try:
-            if not isinstance(file, bytes) or not file or not title.lower().endswith(".pdf"):
+            if not title or not title.lower().endswith(".pdf"):
                 raise _DocumentError("PDF_INVALID", "请上传有效的 PDF 文件。")
-            if len(file) > self.max_bytes:
+            size = _upload_size(file)
+            if size <= 0:
+                raise _DocumentError("PDF_INVALID", "请上传非空 PDF 文件。")
+            if size > self.max_bytes:
                 raise _DocumentError("PDF_TOO_LARGE", f"文件超过 {self.max_bytes:,} 字节限制。")
-            if b"%PDF-" not in file[:1024]:
+            if b"%PDF-" not in _read_prefix(file):
                 raise _DocumentError("PDF_INVALID", "未识别到 PDF 文件签名。")
-            pages = _read_pages(file, self.max_pages)
-            summaries: list[str] = []
+
+            # Streamlit already holds UploadedFile in memory. Stage it to disk in
+            # bounded chunks to avoid creating another full-size Python bytes copy.
+            try:
+                with tempfile.TemporaryDirectory(prefix="mediassist-pdf-") as temp_dir:
+                    pdf_path = Path(temp_dir) / "uploaded.pdf"
+                    _copy_upload_to_path(file, pdf_path)
+                    if pdf_path.stat().st_size != size:
+                        raise _DocumentError("PDF_INVALID", "上传文件暂存不完整，请重新上传。")
+                    pages = _read_pages(pdf_path, self.max_pages)
+            except OSError as exc:
+                raise _DocumentError(
+                    "PDF_STORAGE_UNAVAILABLE",
+                    "服务器临时存储空间不足，无法处理该 PDF 文件。",
+                ) from exc
+
+            summaries: list[str]
             key_points: list[SummaryItem] = []
             for batch in _batches(pages):
                 page_data = [{"page": number, "text": text} for number, text in batch]
+                language_instruction = {
+                    "en": "Write the summary and key points entirely in English.",
+                    "zh-CN": "请使用简体中文撰写摘要和要点。",
+                    "zh-HK": "請使用香港／澳門繁體中文撰寫摘要及重點。",
+                    "es": "Redacte el resumen y los puntos clave íntegramente en español.",
+                    "fr": "Rédigez le résumé et les points clés entièrement en français.",
+                    "ar": "اكتب الملخص والنقاط الرئيسية باللغة العربية بالكامل.",
+                    "ru": "Составьте краткое содержание и основные пункты полностью на русском языке.",
+                }.get(response_language or "en", "Write the summary and key points entirely in English.")
                 messages: list[Message] = [
-                    {"role": "system", "content": _PROMPT},
+                    {"role": "system", "content": _PROMPT + "\n" + language_instruction},
                     {"role": "user", "content": json.dumps({"pages": page_data}, ensure_ascii=False)},
                 ]
                 generation = self.model_client.generate(messages)

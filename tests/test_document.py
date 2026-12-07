@@ -1,3 +1,4 @@
+import io
 import json
 import unittest
 from unittest.mock import Mock, patch
@@ -5,6 +6,7 @@ from unittest.mock import Mock, patch
 import pymupdf
 
 from document.service import DocumentService
+from shared.limits import MAX_PDF_UPLOAD_BYTES
 from shared.contracts import ModelClient
 
 
@@ -57,7 +59,6 @@ class DocumentContractTests(unittest.TestCase):
         cases = [
             ("blank.pdf", make_pdf(""), "PDF_NO_TEXT"),
             ("too-many-pages.pdf", make_pdf(*(["test"] * 31)), "PDF_TOO_LARGE"),
-            ("too-big.pdf", b"%PDF-" + bytes(10 * 1024**2), "PDF_TOO_LARGE"),
             ("protected.pdf", make_pdf("test", encrypted=True), "PDF_INVALID"),
             ("broken.pdf", b"%PDF-1.7 broken", "PDF_INVALID"),
             ("wrong.txt", make_pdf("test"), "PDF_INVALID"),
@@ -69,6 +70,33 @@ class DocumentContractTests(unittest.TestCase):
                 self.assertEqual(result["error"]["code"], expected)
                 self.assertEqual(result["summary"], "")
                 self.assertEqual(result["key_points"], [])
+        self.model.generate.assert_not_called()
+
+
+    def test_default_upload_limit_is_one_gibibyte(self):
+        self.assertEqual(self.service.max_bytes, MAX_PDF_UPLOAD_BYTES)
+        self.assertEqual(MAX_PDF_UPLOAD_BYTES, 1024 * 1024 * 1024)
+
+    def test_seekable_uploaded_file_is_processed_without_getvalue(self):
+        stream = io.BytesIO(make_pdf("streamed page"))
+        result = self.service.summarize_document(stream, "streamed.pdf")
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["key_points"], [{"text": "streamed page", "pages": [1]}])
+        self.assertEqual(stream.tell(), 0)
+
+    def test_oversized_file_like_is_rejected_before_model_call(self):
+        limited = DocumentService(self.model, max_bytes=8)
+        stream = io.BytesIO(make_pdf("this is larger than eight bytes"))
+        result = limited.summarize_document(stream, "too-big.pdf")
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["error"]["code"], "PDF_TOO_LARGE")
+        self.model.generate.assert_not_called()
+
+    def test_temporary_storage_failure_returns_clear_error(self):
+        with patch("document.service.tempfile.TemporaryDirectory", side_effect=OSError("disk full")):
+            result = self.service.summarize_document(make_pdf("storage test"))
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["error"]["code"], "PDF_STORAGE_UNAVAILABLE")
         self.model.generate.assert_not_called()
 
     def test_later_invalid_citation_discards_partial_summary(self):
