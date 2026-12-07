@@ -34,6 +34,29 @@ def _zh(query):
 def _message(query, zh, en, response_language=None):
     if response_language in ("zh-CN", "zh-HK"):
         return zh
+    if response_language in ("es", "fr", "ar", "ru"):
+        if "medical emergency" in en:
+            translations = {
+                "es": "Esto podría ser una emergencia médica. Si los síntomas están ocurriendo ahora, contacte con los servicios de emergencia locales o acuda a urgencias.",
+                "fr": "Il peut s’agir d’une urgence médicale. Si les symptômes sont présents maintenant, contactez les services d’urgence locaux ou rendez-vous aux urgences.",
+                "ar": "قد تكون هذه حالة طبية طارئة. إذا كانت الأعراض تحدث الآن، فاتصل بخدمات الطوارئ المحلية أو توجّه إلى قسم الطوارئ.",
+                "ru": "Это может быть неотложное медицинское состояние. Если симптомы проявляются сейчас, обратитесь в местную службу экстренной помощи или в отделение неотложной помощи.",
+            }
+        elif "assistant provides" in en:
+            translations = {
+                "es": "Este asistente ofrece únicamente educación sobre la diabetes; no proporciona diagnósticos individuales, recetas, planes de tratamiento ni consejos no relacionados.",
+                "fr": "Cet assistant fournit uniquement des informations éducatives sur le diabète ; il ne propose ni diagnostic individuel, ni ordonnance, ni plan de traitement, ni conseils sans rapport.",
+                "ar": "يقدم هذا المساعد معلومات تثقيفية عن السكري فقط، ولا يقدم تشخيصاً فردياً أو وصفات طبية أو خطط علاج أو نصائح خارج النطاق.",
+                "ru": "Этот помощник предоставляет только образовательную информацию о диабете и не ставит индивидуальные диагнозы, не выписывает рецепты и не составляет планы лечения.",
+            }
+        else:
+            translations = {
+                "es": "La base de conocimientos actual no contiene pruebas suficientes para responder. Consulte a un profesional sanitario cualificado.",
+                "fr": "La base de connaissances actuelle ne contient pas suffisamment d’éléments pour répondre. Consultez un professionnel de santé qualifié.",
+                "ar": "لا تحتوي قاعدة المعرفة الحالية على أدلة كافية للإجابة. يُرجى استشارة مختص رعاية صحية مؤهل.",
+                "ru": "В текущей базе знаний недостаточно данных для ответа. Обратитесь к квалифицированному медицинскому специалисту.",
+            }
+        return translations[response_language]
     return en if response_language == "en" else (zh if _zh(query) else en)
 
 
