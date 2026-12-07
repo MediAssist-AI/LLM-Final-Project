@@ -70,7 +70,7 @@ class AppBackend:
             raise BackendError("INDEX_UNAVAILABLE")
         return self.rag
 
-    def answer_question(self, query: str) -> AnswerResult:
+    def answer_question(self, query: str, response_language: str | None = None) -> AnswerResult:
         start = perf_counter()
         try:
             if not isinstance(query, str) or not query.strip():
