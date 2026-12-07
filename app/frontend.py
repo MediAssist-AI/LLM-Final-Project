@@ -10,6 +10,7 @@ from app.mock_rag import DEMO_QUESTION
 from app.tools import run_tool
 from app.i18n import error_message, translate as tr
 from shared.locales import LANGUAGE_NAMES
+from shared.limits import MAX_PDF_UPLOAD_BYTES
 from shared.contracts import AnswerResult, ErrorInfo, Evidence
 
 
@@ -108,15 +109,28 @@ def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
         key=f"pdf_{st.session_state.get('upload_epoch', 0)}",
         on_change=lambda: st.session_state.pop("summary_result", None),
     )
+    upload_too_large = uploaded is not None and uploaded.size > MAX_PDF_UPLOAD_BYTES
+    if uploaded is not None and not upload_too_large:
+        st.caption(tr(locale, "selected_file_size", size=f"{uploaded.size / (1024 ** 2):,.1f}"))
+    if upload_too_large:
+        st.error(tr(locale, "error_PDF_TOO_LARGE"))
     if demo and uploaded is None:
         use_sample = st.button(tr(locale, "use_sample"))
-    if st.button(tr(locale, "generate_summary"), disabled=uploaded is None) or use_sample:
+    generate = st.button(
+        tr(locale, "generate_summary"),
+        disabled=uploaded is None or upload_too_large,
+    )
+    if generate or use_sample:
         with st.spinner(tr(locale, "query_spinner")):
             st.session_state["summary_result"] = backend.summarize_document(
-                sample_pdf() if use_sample else uploaded.getvalue(),
+                sample_pdf() if use_sample else uploaded,
                 "reading-card.pdf" if use_sample else uploaded.name,
                 response_language=locale,
             )
+        if not use_sample:
+            # Drop the large UploadedFile widget value after processing.
+            st.session_state["upload_epoch"] = st.session_state.get("upload_epoch", 0) + 1
+            st.rerun()
     result = st.session_state.get("summary_result")
     if not result:
         return
