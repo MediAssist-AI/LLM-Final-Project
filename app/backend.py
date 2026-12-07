@@ -16,7 +16,7 @@ from shared.contracts import AnswerResult, ErrorInfo, Evidence, RetrievalResult,
 
 
 class RAG(Protocol):
-    def answer_question(self, query: str) -> AnswerResult: ...
+    def answer_question(self, query: str, response_language: str | None = None) -> AnswerResult: ...
     def search_medical_knowledge(self, query: str, top_k: int = 5) -> RetrievalResult: ...
     def get_source_evidence(self, source_id: str) -> Evidence | None: ...
 
@@ -75,7 +75,7 @@ class AppBackend:
         try:
             if not isinstance(query, str) or not query.strip():
                 raise BackendError("INVALID_INPUT")
-            result = self._knowledge_base().answer_question(query.strip())
+            result = self._knowledge_base().answer_question(query.strip(), response_language=response_language)
             cited_evidence(result)
             return result
         except BackendError as exc:
