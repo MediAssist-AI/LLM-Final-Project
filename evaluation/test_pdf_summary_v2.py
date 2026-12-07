@@ -36,9 +36,9 @@ def main() -> int:
     parser.add_argument(
         "--workers",
         type=int,
-        default=2,
+        default=3,
         choices=range(1, 5),
-        help="Maximum concurrent map requests (default: 2)",
+        help="Maximum concurrent map requests (default: 3)",
     )
     args = parser.parse_args()
 
@@ -83,7 +83,8 @@ def main() -> int:
             f"{call['stage']:<12} {call['status']:<9} "
             f"wall={call['wall_ms']:>8.1f} ms | "
             f"reported={call['reported_latency_ms']:>8.1f} ms | "
-            f"prompt={call['prompt_chars']:>7} chars"
+            f"prompt={call['prompt_chars']:>7} chars | "
+            f"output={call.get('output_chars', 0):>6} chars"
             f"{error}"
         )
 
