@@ -85,7 +85,12 @@ def _read_pages(path: Path, max_pages: int) -> list[str]:
             if pdf.page_count > max_pages:
                 raise _DocumentError("PDF_TOO_LARGE", f"文件超过 {max_pages} 页限制。")
             pages = [page.get_text("text", sort=True).strip() for page in pdf]
-    except (RuntimeError, ValueError, OSError) as exc:
+    except _DocumentError:
+        # Preserve intentional validation outcomes such as PDF_TOO_LARGE and PDF_INVALID.
+        raise
+    except Exception as exc:
+        # PyMuPDF can raise version-specific exception classes for malformed files.
+        # These are document parsing failures, not temporary-storage failures.
         raise _DocumentError("PDF_INVALID", "PDF 读取失败，请检查文件是否完整。") from exc
     if not any(pages):
         raise _DocumentError("PDF_NO_TEXT", "文件没有可提取的文字，请上传带文字层的 PDF。")
@@ -186,7 +191,7 @@ class DocumentService:
                     "服务器临时存储空间不足，无法处理该 PDF 文件。",
                 ) from exc
 
-            summaries: list[str]
+            summaries: list[str] = []
             key_points: list[SummaryItem] = []
             for batch in _batches(pages):
                 page_data = [{"page": number, "text": text} for number, text in batch]
