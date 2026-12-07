@@ -419,7 +419,7 @@ class DocumentSummaryServiceV2:
                 mapped: list[dict | None] = [None] * len(chunks)
                 errors: list[_DocumentError] = []
 
-                def run_map(index: int, chunk: list[dict]) -> tuple[int, dict, float]:
+                def run_map(index: int, chunk: list[dict]) -> tuple[int, dict]:
                     chunk_pages = {item["page"] for item in chunk}
                     generation = invoke_model(
                         f"map_{index + 1}",
@@ -434,7 +434,7 @@ class DocumentSummaryServiceV2:
                             bool(error.get("retryable", False)),
                         )
                     parsed = _parse_map(generation["text"], chunk_pages)
-                    return index, parsed, latency
+                    return index, parsed
 
                 with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
                     futures = [
@@ -443,7 +443,7 @@ class DocumentSummaryServiceV2:
                     ]
                     for future in futures:
                         try:
-                            index, parsed, latency = future.result()
+                            index, parsed = future.result()
                             mapped[index] = parsed
                         except _DocumentError as exc:
                             errors.append(exc)
