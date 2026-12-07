@@ -35,8 +35,9 @@ DIRECT_MAX_CHARS = 24_000
 MAP_CHUNK_CHARS = 20_000
 MAP_MAX_TOKENS = 1_200
 FINAL_MAX_TOKENS = 2_600
+SYNTHESIS_MAX_TOKENS = 2_000
 MAX_KEY_POINTS = 12
-DEFAULT_MAX_WORKERS = 2
+DEFAULT_MAX_WORKERS = 3
 
 
 class _DocumentError(Exception):
@@ -280,6 +281,7 @@ class DocumentSummaryServiceV2:
             "generation_wall_ms": 0.0,
             "model_latency_ms_sum": 0.0,
             "model_wall_ms_sum": 0.0,
+            "model_output_chars_sum": 0,
             "model_calls": 0,
             "model_calls_planned": 0,
             "model_call_details": [],
@@ -298,6 +300,7 @@ class DocumentSummaryServiceV2:
             )
             response = None
             reported_latency = None
+            output_chars = 0
             status = "exception"
             error_code = None
             with call_lock:
@@ -306,6 +309,8 @@ class DocumentSummaryServiceV2:
                 response = self.model_client.generate(messages, config)
                 if isinstance(response, dict):
                     reported_latency = response.get("latency_ms")
+                    output_text = response.get("text")
+                    output_chars = len(output_text) if isinstance(output_text, str) else 0
                     status = str(response.get("status", "unknown"))
                     if status == "error":
                         error = response.get("error") or {}
@@ -325,12 +330,14 @@ class DocumentSummaryServiceV2:
                 with call_lock:
                     metrics["model_latency_ms_sum"] += reported_ms
                     metrics["model_wall_ms_sum"] += wall_ms
+                    metrics["model_output_chars_sum"] += output_chars
                     metrics["model_call_details"].append({
                         "stage": stage,
                         "status": status,
                         "wall_ms": round(wall_ms, 1),
                         "reported_latency_ms": round(reported_ms, 1),
                         "prompt_chars": prompt_chars,
+                        "output_chars": output_chars,
                         "max_tokens": config.get("max_tokens"),
                         "error_code": error_code,
                     })
@@ -463,7 +470,7 @@ class DocumentSummaryServiceV2:
                     synthesis_messages(
                         title, mapped_chunks, pages_without_text, response_language
                     ),
-                    {"max_tokens": FINAL_MAX_TOKENS},
+                    {"max_tokens": SYNTHESIS_MAX_TOKENS},
                 )
                 if generation["status"] == "error":
                     error = generation.get("error") or {}
