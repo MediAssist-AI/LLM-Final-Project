@@ -112,9 +112,47 @@ class DocumentSummaryV2Tests(unittest.TestCase):
         self.assertEqual(metrics["strategy"], "parallel_map_reduce")
         self.assertGreaterEqual(metrics["chunk_count"], 2)
         self.assertEqual(metrics["model_calls"], metrics["chunk_count"] + 1)
+        self.assertEqual(metrics["model_calls_planned"], metrics["chunk_count"] + 1)
         self.assertEqual(len(self.model.calls), metrics["model_calls"])
+        self.assertEqual(len(metrics["model_call_details"]), metrics["model_calls"])
+        self.assertEqual(
+            {call["stage"] for call in metrics["model_call_details"]},
+            {"map_1", "map_2", "map_3", "synthesis"},
+        )
+        self.assertGreater(metrics["model_wall_ms_sum"], 0)
         self.assertTrue(any("MAP MODE" in call[0] for call in self.model.calls))
         self.assertTrue(any("SYNTHESIS MODE" in call[0] for call in self.model.calls))
+
+    def test_failed_provider_call_is_counted_and_diagnosed(self):
+        class TimeoutModel(FakeModelClient):
+            def generate(self, messages, config=None):
+                with self.lock:
+                    self.calls.append((messages[0]["content"], json.loads(messages[-1]["content"]), config))
+                return {
+                    "status": "error",
+                    "text": "",
+                    "model": "fake-qwen",
+                    "latency_ms": 123.0,
+                    "error": {
+                        "code": "MODEL_TIMEOUT",
+                        "message": "Timed out.",
+                        "retryable": True,
+                    },
+                }
+
+        model = TimeoutModel()
+        service = DocumentSummaryServiceV2(model)
+        result, metrics = service.summarize_document_with_metrics(
+            make_pdf("A short source page."), "timeout.pdf"
+        )
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["error"]["code"], "MODEL_TIMEOUT")
+        self.assertEqual(metrics["model_calls"], 1)
+        self.assertEqual(metrics["model_calls_planned"], 1)
+        self.assertEqual(len(metrics["model_call_details"]), 1)
+        self.assertEqual(metrics["model_call_details"][0]["stage"], "direct")
+        self.assertEqual(metrics["model_call_details"][0]["status"], "error")
+        self.assertEqual(metrics["model_call_details"][0]["error_code"], "MODEL_TIMEOUT")
 
     def test_invalid_page_citation_is_rejected(self):
         class InvalidCitationModel(FakeModelClient):
