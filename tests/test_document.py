@@ -1,5 +1,6 @@
 import io
 import json
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -90,6 +91,25 @@ class DocumentContractTests(unittest.TestCase):
         result = limited.summarize_document(stream, "too-big.pdf")
         self.assertEqual(result["status"], "error")
         self.assertEqual(result["error"]["code"], "PDF_TOO_LARGE")
+        self.model.generate.assert_not_called()
+
+    def test_cleanup_error_does_not_mask_invalid_pdf(self):
+        real_temporary_directory = tempfile.TemporaryDirectory
+
+        class CleanupRaises:
+            def __init__(self, *args, **kwargs):
+                self._temporary_directory = real_temporary_directory(*args, **kwargs)
+                self.name = self._temporary_directory.name
+
+            def cleanup(self):
+                self._temporary_directory.cleanup()
+                raise OSError("simulated cleanup failure")
+
+        with patch("document.service.tempfile.TemporaryDirectory", CleanupRaises):
+            result = self.service.summarize_document(b"%PDF-1.7 broken", "broken.pdf")
+
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["error"]["code"], "PDF_INVALID")
         self.model.generate.assert_not_called()
 
     def test_temporary_storage_failure_returns_clear_error(self):
