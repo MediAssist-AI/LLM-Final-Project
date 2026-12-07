@@ -38,3 +38,12 @@ python -m http.server 8511 --bind 127.0.0.1 --directory _site
 ## 所有权与联调边界
 
 冯梁接管已有的 `app/model_client.py`、Qwen 服务选型和配置，并负责 RAG 与评估。学长在 `app/backend.py` 注入客户端与服务，维护交互、PDF 摘要、工具路由和应用部署。工具面板由用户选择检索或来源查询，每次提交执行一个工具；错误沿用原服务状态，用户可修改参数重试或回到问答。此演示不使用模型自主选工具。
+
+
+## Language support and platform documentation
+
+The Streamlit application interface supports English (default), Simplified Chinese, Hong Kong/Macau Traditional Chinese, Spanish, French, Arabic and Russian. The selected language is applied to interface labels, controlled application errors, RAG response instructions and PDF-summary instructions. The offline fixture intentionally contains fictional Chinese source text; source excerpts remain in their original language.
+
+The project showcase at `site/index.html` has its own language selector for the same seven languages. It translates the project description, walkthrough information, QR/demo labels and this deployment explanation. This is the project-controlled alternative for localized help.
+
+The Streamlit **Deploy** dialog and its built-in **Learn more** links are owned by Streamlit/the hosting provider. Their destination pages are external documentation, so this repository cannot force those third-party pages to use the application's selected language. Do not present those external pages as translated by the app.
