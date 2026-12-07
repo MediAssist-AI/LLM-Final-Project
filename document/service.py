@@ -87,7 +87,7 @@ class DocumentService:
         self.max_bytes = max_bytes
         self.max_pages = max_pages
 
-    def summarize_document(self, file: bytes, filename: str = "uploaded.pdf") -> SummaryResult:
+    def summarize_document(self, file: bytes, filename: str = "uploaded.pdf", response_language: str | None = None) -> SummaryResult:
         start = perf_counter()
         title = PureWindowsPath(filename).name if isinstance(filename, str) else ""
         result: SummaryResult = {
@@ -107,7 +107,15 @@ class DocumentService:
             for batch in _batches(pages):
                 page_data = [{"page": number, "text": text} for number, text in batch]
                 messages: list[Message] = [
-                    {"role": "system", "content": _PROMPT},
+                    {"role": "system", "content": _PROMPT + "\\n" + {
+                        "en": "Write the summary and key points entirely in English.",
+                        "zh-CN": "请使用简体中文撰写摘要和要点。",
+                        "zh-HK": "請使用香港／澳門繁體中文撰寫摘要及重點。",
+                        "es": "Redacte el resumen y los puntos clave íntegramente en español.",
+                        "fr": "Rédigez le résumé et les points clés entièrement en français.",
+                        "ar": "اكتب الملخص والنقاط الرئيسية باللغة العربية بالكامل.",
+                        "ru": "Составьте краткое содержание и основные пункты полностью на русском языке.",
+                    }.get(response_language or "en", "Write the summary and key points entirely in English.")},
                     {"role": "user", "content": json.dumps({"pages": page_data}, ensure_ascii=False)},
                 ]
                 generation = self.model_client.generate(messages)
