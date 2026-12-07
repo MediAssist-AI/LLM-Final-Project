@@ -12,6 +12,7 @@ from app.demo import DemoDocumentModel
 from app.mock_rag import MockRAGService
 from app.model_client import QwenClient
 from document.service import DocumentService
+from document.service_v2 import DocumentSummaryServiceV2
 from shared.contracts import AnswerResult, ErrorInfo, Evidence, RetrievalResult, SummaryResult
 
 
@@ -64,6 +65,7 @@ def cited_evidence(answer: AnswerResult) -> list[Evidence]:
 class AppBackend:
     rag: RAG | None
     documents: DocumentService
+    documents_v2: DocumentSummaryServiceV2 | None = None
 
     def _knowledge_base(self) -> RAG:
         if self.rag is None:
@@ -131,13 +133,50 @@ class AppBackend:
         return {"status": "error", "document_title": "", "summary": "", "key_points": [],
                 "latency_ms": (perf_counter() - started) * 1000, "error": BackendError(code).info()}
 
+    def summarize_document_v2_with_metrics(
+        self,
+        file: bytes | BinaryIO,
+        filename: str = "uploaded.pdf",
+        response_language: str | None = None,
+    ) -> tuple[SummaryResult, dict]:
+        started = perf_counter()
+        if self.documents_v2 is None:
+            legacy = self.summarize_document(file, filename, response_language)
+            return legacy, {
+                "strategy": "legacy_fallback",
+                "model_calls": None,
+                "total_ms": legacy["latency_ms"],
+            }
+        try:
+            return self.documents_v2.summarize_document_with_metrics(
+                file, filename, response_language=response_language
+            )
+        except TimeoutError:
+            error = BackendError("MODEL_TIMEOUT").info()
+        except Exception:
+            error = BackendError("INTERNAL_ERROR").info()
+        elapsed = (perf_counter() - started) * 1000
+        return {
+            "status": "error",
+            "document_title": filename,
+            "summary": "",
+            "key_points": [],
+            "latency_ms": elapsed,
+            "error": error,
+        }, {
+            "strategy": "failed",
+            "model_calls": 0,
+            "total_ms": elapsed,
+        }
+
 
 def build_backend(mock_rag: bool = False) -> AppBackend:
     load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
     client = DemoDocumentModel() if mock_rag else QwenClient.from_env()
     documents = DocumentService(model_client=client)
+    documents_v2 = DocumentSummaryServiceV2(model_client=client)
     if mock_rag:
-        return AppBackend(MockRAGService(), documents)
+        return AppBackend(MockRAGService(), documents, documents_v2)
     try:
         from rag.service import RAGService
 
@@ -145,4 +184,4 @@ def build_backend(mock_rag: bool = False) -> AppBackend:
     except (ImportError, OSError, RuntimeError):
         # FAISS can raise RuntimeError while opening an index. Keep PDF processing available.
         rag = None
-    return AppBackend(rag, documents)
+    return AppBackend(rag, documents, documents_v2)
