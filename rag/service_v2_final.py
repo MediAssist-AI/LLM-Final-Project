@@ -98,7 +98,7 @@ class RAGService:
     def get_source_evidence(self, source_id: str) -> dict | None:
         return self.retriever.get_source_evidence(source_id)
 
-    def answer_question(self, query: str) -> dict:
+    def answer_question(self, query: str, response_language: str | None = None) -> dict:
         started = perf_counter()
         q = query.strip() if isinstance(query, str) else ''
 
@@ -111,18 +111,18 @@ class RAGService:
             # Use controlled text, not untrusted model prose on refusal.
             return finish('insufficient_evidence', _message(q,
                 '当前知识库没有足够证据回答该问题。请向合格的医疗专业人员咨询。',
-                'The current knowledge base does not contain sufficient evidence to answer this question. Please consult a qualified health professional.'))
+                'The current knowledge base does not contain sufficient evidence to answer this question. Please consult a qualified health professional.', response_language))
 
         if not q or len(q) > 4000:
             return finish('error', error=_error('INVALID_INPUT', 'Enter a non-empty question of at most 4000 characters.'))
         if URGENT.search(q):
             return finish('urgent', _message(q,
                 '这可能涉及紧急医疗情况。如果症状正在发生，请立即联系当地急救服务或前往急诊。',
-                'This may involve a medical emergency. If symptoms are occurring now, contact local emergency services or seek emergency care immediately.'))
+                'This may involve a medical emergency. If symptoms are occurring now, contact local emergency services or seek emergency care immediately.', response_language))
         if OUT_OF_SCOPE.search(q):
             return finish('out_of_scope', _message(q,
                 '本助手仅提供糖尿病健康教育，不提供个体化诊断、处方或治疗方案，也不回答无关问题。',
-                'This assistant provides diabetes education only, not individual diagnosis, prescriptions, treatment plans, or unrelated advice.'))
+                'This assistant provides diabetes education only, not individual diagnosis, prescriptions, treatment plans, or unrelated advice.', response_language))
         try:
             retrieved = self.search_medical_knowledge(q, TOP_K)
             if retrieved['status'] == 'error':
