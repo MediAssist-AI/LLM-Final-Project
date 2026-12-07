@@ -120,10 +120,10 @@ class AppBackend:
         except Exception:
             raise BackendError("INTERNAL_ERROR") from None
 
-    def summarize_document(self, file: bytes, filename: str = "uploaded.pdf") -> SummaryResult:
+    def summarize_document(self, file: bytes, filename: str = "uploaded.pdf", response_language: str | None = None) -> SummaryResult:
         started = perf_counter()
         try:
-            return self.documents.summarize_document(file, filename)
+            return self.documents.summarize_document(file, filename, response_language=response_language)
         except TimeoutError:
             code = "MODEL_TIMEOUT"
         except Exception:
