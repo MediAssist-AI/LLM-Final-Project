@@ -71,7 +71,9 @@ def _copy_upload_to_path(file: UploadSource, destination: Path) -> None:
                     shutil.copyfileobj(file, output, length=PDF_COPY_CHUNK_BYTES)
                 finally:
                     file.seek(position)
-    except (OSError, ValueError, AttributeError) as exc:
+    except OSError as exc:
+        raise _DocumentError("PDF_STORAGE_UNAVAILABLE", "服务器临时存储空间不足，无法处理该 PDF 文件。") from exc
+    except (ValueError, AttributeError) as exc:
         raise _DocumentError("PDF_INVALID", "无法暂存上传的 PDF 文件。") from exc
 
 
@@ -171,14 +173,20 @@ class DocumentService:
 
             # Streamlit already holds UploadedFile in memory. Stage it to disk in
             # bounded chunks to avoid creating another full-size Python bytes copy.
-            with tempfile.TemporaryDirectory(prefix="mediassist-pdf-") as temp_dir:
-                pdf_path = Path(temp_dir) / "uploaded.pdf"
-                _copy_upload_to_path(file, pdf_path)
-                if pdf_path.stat().st_size != size:
-                    raise _DocumentError("PDF_INVALID", "上传文件暂存不完整，请重新上传。")
-                pages = _read_pages(pdf_path, self.max_pages)
+            try:
+                with tempfile.TemporaryDirectory(prefix="mediassist-pdf-") as temp_dir:
+                    pdf_path = Path(temp_dir) / "uploaded.pdf"
+                    _copy_upload_to_path(file, pdf_path)
+                    if pdf_path.stat().st_size != size:
+                        raise _DocumentError("PDF_INVALID", "上传文件暂存不完整，请重新上传。")
+                    pages = _read_pages(pdf_path, self.max_pages)
+            except OSError as exc:
+                raise _DocumentError(
+                    "PDF_STORAGE_UNAVAILABLE",
+                    "服务器临时存储空间不足，无法处理该 PDF 文件。",
+                ) from exc
 
-            summaries: list[str] = []
+            summaries: list[str]
             key_points: list[SummaryItem] = []
             for batch in _batches(pages):
                 page_data = [{"page": number, "text": text} for number, text in batch]
