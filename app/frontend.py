@@ -107,7 +107,10 @@ def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
         tr(locale, "upload_label"),
         type=["pdf"],
         key=f"pdf_{st.session_state.get('upload_epoch', 0)}",
-        on_change=lambda: st.session_state.pop("summary_result", None),
+        on_change=lambda: (
+            st.session_state.pop("summary_result", None),
+            st.session_state.pop("summary_metrics", None),
+        ),
     )
     upload_too_large = uploaded is not None and uploaded.size > MAX_PDF_UPLOAD_BYTES
     if uploaded is not None and not upload_too_large:
@@ -122,11 +125,13 @@ def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
     )
     if generate or use_sample:
         with st.spinner(tr(locale, "query_spinner")):
-            st.session_state["summary_result"] = backend.summarize_document(
+            summary_result, summary_metrics = backend.summarize_document_v2_with_metrics(
                 sample_pdf() if use_sample else uploaded,
                 "reading-card.pdf" if use_sample else uploaded.name,
                 response_language=locale,
             )
+            st.session_state["summary_result"] = summary_result
+            st.session_state["summary_metrics"] = summary_metrics
         if not use_sample:
             # Drop the large UploadedFile widget value after processing.
             st.session_state["upload_epoch"] = st.session_state.get("upload_epoch", 0) + 1
@@ -138,7 +143,8 @@ def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
         show_error(result["error"], locale)
         return
     st.subheader(result["document_title"])
-    st.text(result["summary"])
+    st.markdown(result["summary"])
+    st.caption(f"{result['latency_ms'] / 1000:.1f} s")
     st.markdown("**" + tr(locale, "summary_points") + "**")
     for item in result["key_points"]:
         st.text(item["text"])
@@ -172,6 +178,7 @@ def main() -> None:
     if st.sidebar.button(tr(locale, "clear_session")):
         st.session_state.pop("turns", None)
         st.session_state.pop("summary_result", None)
+        st.session_state.pop("summary_metrics", None)
         st.session_state["upload_epoch"] = st.session_state.get("upload_epoch", 0) + 1
         st.rerun()
     backend = st.session_state["backend"]
