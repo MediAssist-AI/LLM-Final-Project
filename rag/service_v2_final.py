@@ -132,7 +132,7 @@ class RAGService:
             if retrieved['status'] != 'ok':
                 raise ValueError('Unexpected retrieval status')
             evidence = retrieved['evidence']
-            messages = build_messages(q, evidence)
+            messages = build_messages(q, evidence, response_language=response_language)
         except Exception:
             return finish('error', error=_error('INTERNAL_ERROR', 'Could not prepare medical evidence.'))
         for attempt in range(2):
