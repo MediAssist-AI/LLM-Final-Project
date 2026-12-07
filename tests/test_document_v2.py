@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pymupdf
 
 from app.demo import DemoDocumentModel
-from document.service_v2 import DocumentSummaryServiceV2
+from document.service_v2 import DocumentSummaryServiceV2, SYNTHESIS_MAX_TOKENS
 from shared.contracts import ModelClient
 
 
@@ -121,6 +121,12 @@ class DocumentSummaryV2Tests(unittest.TestCase):
         self.assertGreater(metrics["model_wall_ms_sum"], 0)
         self.assertTrue(any("MAP MODE" in call[0] for call in self.model.calls))
         self.assertTrue(any("SYNTHESIS MODE" in call[0] for call in self.model.calls))
+        synthesis_call = next(call for call in self.model.calls if "SYNTHESIS MODE" in call[0])
+        self.assertEqual(synthesis_call[2]["max_tokens"], SYNTHESIS_MAX_TOKENS)
+        self.assertEqual(SYNTHESIS_MAX_TOKENS, 2_000)
+
+    def test_default_map_concurrency_is_three(self):
+        self.assertEqual(DocumentSummaryServiceV2(self.model).max_workers, 3)
 
     def test_failed_provider_call_is_counted_and_diagnosed(self):
         class TimeoutModel(FakeModelClient):
