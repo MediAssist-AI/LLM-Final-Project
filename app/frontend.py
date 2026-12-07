@@ -175,6 +175,7 @@ def main() -> None:
         st.session_state["demo"] = demo
         st.session_state.pop("turns", None)
         st.session_state.pop("summary_result", None)
+        st.session_state.pop("summary_metrics", None)
     if st.sidebar.button(tr(locale, "clear_session")):
         st.session_state.pop("turns", None)
         st.session_state.pop("summary_result", None)
