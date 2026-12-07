@@ -1,11 +1,10 @@
 """Compose the application services. The medical index is owned by rag.service."""
 
 import os
-from typing import BinaryIO
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 from dotenv import load_dotenv
 
