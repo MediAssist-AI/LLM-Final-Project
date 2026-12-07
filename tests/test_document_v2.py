@@ -115,10 +115,9 @@ class DocumentSummaryV2Tests(unittest.TestCase):
         self.assertEqual(metrics["model_calls_planned"], metrics["chunk_count"] + 1)
         self.assertEqual(len(self.model.calls), metrics["model_calls"])
         self.assertEqual(len(metrics["model_call_details"]), metrics["model_calls"])
-        self.assertEqual(
-            {call["stage"] for call in metrics["model_call_details"]},
-            {"map_1", "map_2", "map_3", "synthesis"},
-        )
+        stages = [call["stage"] for call in metrics["model_call_details"]]
+        self.assertEqual(stages.count("synthesis"), 1)
+        self.assertEqual(sum(stage.startswith("map_") for stage in stages), metrics["chunk_count"])
         self.assertGreater(metrics["model_wall_ms_sum"], 0)
         self.assertTrue(any("MAP MODE" in call[0] for call in self.model.calls))
         self.assertTrue(any("SYNTHESIS MODE" in call[0] for call in self.model.calls))
