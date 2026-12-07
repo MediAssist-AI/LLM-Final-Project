@@ -271,6 +271,7 @@ class DocumentSummaryServiceV2:
             "latency_ms": 0.0,
             "error": None,
         }
+        generation_started = None
         metrics = {
             "strategy": "not_started",
             "extraction_ms": 0.0,
@@ -458,6 +459,15 @@ class DocumentSummaryServiceV2:
                 "message": "暂时无法连接模型服务。",
                 "retryable": True,
             }
+        except Exception:
+            result["error"] = {
+                "code": "INTERNAL_ERROR",
+                "message": "PDF 摘要处理失败，请稍后重试。",
+                "retryable": False,
+            }
+
+        if generation_started is not None and metrics["generation_wall_ms"] == 0.0:
+            metrics["generation_wall_ms"] = (perf_counter() - generation_started) * 1000
 
         total_ms = (perf_counter() - started) * 1000
         metrics["total_ms"] = total_ms
