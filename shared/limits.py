@@ -1,0 +1,6 @@
+"""Shared upload and document-processing limits."""
+
+MAX_PDF_UPLOAD_MB = 1024
+MAX_PDF_UPLOAD_BYTES = MAX_PDF_UPLOAD_MB * 1024 * 1024
+MAX_PDF_PAGES = 30
+PDF_COPY_CHUNK_BYTES = 1024 * 1024
