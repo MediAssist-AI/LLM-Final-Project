@@ -37,7 +37,7 @@ TRANSLATIONS = {
         "error_PDF_STORAGE_UNAVAILABLE": "The server cannot create or write the temporary PDF file. Check available disk space and try again.",
         "error_PDF_NO_TEXT": "No selectable text was found. Upload a text-based PDF.",
     },
-"zh-CN": {
+    "zh-CN": {
         "language": "语言", "title": "MediAssist AI",
         "subtitle": "2 型糖尿病健康教育 · 仅供信息参考。如遇紧急情况，请联系当地急救服务。",
         "offline_demo": "离线演示", "clear_session": "清除此对话",
@@ -66,7 +66,7 @@ TRANSLATIONS = {
         "error_PDF_TOO_LARGE": "PDF 超出 1 GiB 文件大小或 30 页限制。", "error_PDF_NO_TEXT": "未找到可提取的文字，请上传带文字层的 PDF。",
         "error_PDF_STORAGE_UNAVAILABLE": "服务器无法创建或写入临时 PDF 文件，请检查可用磁盘空间后重试。",
     },
-"zh-HK": {
+    "zh-HK": {
         "language": "語言", "title": "MediAssist AI",
         "subtitle": "第二型糖尿病健康教育 · 只供資訊參考。如遇緊急情況，請聯絡當地緊急救援服務。",
         "offline_demo": "離線示範", "clear_session": "清除此對話",
