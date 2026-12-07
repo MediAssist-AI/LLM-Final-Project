@@ -1,6 +1,7 @@
 """Compose the application services. The medical index is owned by rag.service."""
 
 import os
+from typing import BinaryIO
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
@@ -120,7 +121,7 @@ class AppBackend:
         except Exception:
             raise BackendError("INTERNAL_ERROR") from None
 
-    def summarize_document(self, file: bytes, filename: str = "uploaded.pdf", response_language: str | None = None) -> SummaryResult:
+    def summarize_document(self, file: bytes | BinaryIO, filename: str = "uploaded.pdf", response_language: str | None = None) -> SummaryResult:
         started = perf_counter()
         try:
             return self.documents.summarize_document(file, filename, response_language=response_language)
