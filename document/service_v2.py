@@ -7,7 +7,9 @@ import shutil
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PureWindowsPath
+from threading import Lock
 from time import perf_counter
+import math
 from typing import BinaryIO
 
 from shared.contracts import ErrorInfo, ModelClient, SummaryItem, SummaryResult
@@ -33,8 +35,9 @@ DIRECT_MAX_CHARS = 24_000
 MAP_CHUNK_CHARS = 20_000
 MAP_MAX_TOKENS = 1_200
 FINAL_MAX_TOKENS = 2_600
+SYNTHESIS_MAX_TOKENS = 2_000
 MAX_KEY_POINTS = 12
-DEFAULT_MAX_WORKERS = 2
+DEFAULT_MAX_WORKERS = 3
 
 
 class _DocumentError(Exception):
@@ -277,10 +280,67 @@ class DocumentSummaryServiceV2:
             "extraction_ms": 0.0,
             "generation_wall_ms": 0.0,
             "model_latency_ms_sum": 0.0,
+            "model_wall_ms_sum": 0.0,
+            "model_output_chars_sum": 0,
             "model_calls": 0,
+            "model_calls_planned": 0,
+            "model_call_details": [],
             "chunk_count": 0,
             "total_ms": 0.0,
         }
+        call_lock = Lock()
+
+        def invoke_model(stage: str, messages: list, config: dict) -> dict:
+            """Call the provider once and record the real outcome, including failures."""
+            call_started = perf_counter()
+            prompt_chars = sum(
+                len(message.get("content", ""))
+                for message in messages
+                if isinstance(message, dict)
+            )
+            response = None
+            reported_latency = None
+            output_chars = 0
+            status = "exception"
+            error_code = None
+            with call_lock:
+                metrics["model_calls"] += 1
+            try:
+                response = self.model_client.generate(messages, config)
+                if isinstance(response, dict):
+                    reported_latency = response.get("latency_ms")
+                    output_text = response.get("text")
+                    output_chars = len(output_text) if isinstance(output_text, str) else 0
+                    status = str(response.get("status", "unknown"))
+                    if status == "error":
+                        error = response.get("error") or {}
+                        error_code = error.get("code") if isinstance(error, dict) else None
+                return response
+            except Exception as exc:
+                error_code = type(exc).__name__
+                raise
+            finally:
+                wall_ms = (perf_counter() - call_started) * 1000
+                try:
+                    reported_ms = float(reported_latency)
+                    if not math.isfinite(reported_ms) or reported_ms < 0:
+                        reported_ms = wall_ms
+                except (TypeError, ValueError):
+                    reported_ms = wall_ms
+                with call_lock:
+                    metrics["model_latency_ms_sum"] += reported_ms
+                    metrics["model_wall_ms_sum"] += wall_ms
+                    metrics["model_output_chars_sum"] += output_chars
+                    metrics["model_call_details"].append({
+                        "stage": stage,
+                        "status": status,
+                        "wall_ms": round(wall_ms, 1),
+                        "reported_latency_ms": round(reported_ms, 1),
+                        "prompt_chars": prompt_chars,
+                        "output_chars": output_chars,
+                        "max_tokens": config.get("max_tokens"),
+                        "error_code": error_code,
+                    })
 
         try:
             if not title or not title.lower().endswith(".pdf"):
@@ -344,12 +404,12 @@ class DocumentSummaryServiceV2:
             if total_chars <= DIRECT_MAX_CHARS:
                 metrics["strategy"] = "direct"
                 metrics["chunk_count"] = 1
-                metrics["model_calls"] = 1
-                generation = self.model_client.generate(
+                metrics["model_calls_planned"] = 1
+                generation = invoke_model(
+                    "direct",
                     direct_messages(title, page_payload, response_language, pages_without_text),
                     {"max_tokens": FINAL_MAX_TOKENS},
                 )
-                metrics["model_latency_ms_sum"] += generation.get("latency_ms", 0.0) or 0.0
                 if generation["status"] == "error":
                     error = generation.get("error") or {}
                     raise _DocumentError(
@@ -362,17 +422,17 @@ class DocumentSummaryServiceV2:
                 metrics["strategy"] = "parallel_map_reduce"
                 chunks = _build_chunks(pages, MAP_CHUNK_CHARS)
                 metrics["chunk_count"] = len(chunks)
-                metrics["model_calls"] = len(chunks) + 1
+                metrics["model_calls_planned"] = len(chunks) + 1
                 mapped: list[dict | None] = [None] * len(chunks)
                 errors: list[_DocumentError] = []
 
-                def run_map(index: int, chunk: list[dict]) -> tuple[int, dict, float]:
+                def run_map(index: int, chunk: list[dict]) -> tuple[int, dict]:
                     chunk_pages = {item["page"] for item in chunk}
-                    generation = self.model_client.generate(
+                    generation = invoke_model(
+                        f"map_{index + 1}",
                         map_messages(title, index + 1, len(chunks), chunk, response_language),
                         {"max_tokens": MAP_MAX_TOKENS},
                     )
-                    latency = float(generation.get("latency_ms", 0.0) or 0.0)
                     if generation["status"] == "error":
                         error = generation.get("error") or {}
                         raise _DocumentError(
@@ -381,7 +441,7 @@ class DocumentSummaryServiceV2:
                             bool(error.get("retryable", False)),
                         )
                     parsed = _parse_map(generation["text"], chunk_pages)
-                    return index, parsed, latency
+                    return index, parsed
 
                 with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
                     futures = [
@@ -390,9 +450,8 @@ class DocumentSummaryServiceV2:
                     ]
                     for future in futures:
                         try:
-                            index, parsed, latency = future.result()
+                            index, parsed = future.result()
                             mapped[index] = parsed
-                            metrics["model_latency_ms_sum"] += latency
                         except _DocumentError as exc:
                             errors.append(exc)
                         except (ValueError, TypeError, KeyError):
@@ -406,13 +465,13 @@ class DocumentSummaryServiceV2:
                     raise errors[0]
 
                 mapped_chunks = [item for item in mapped if item is not None]
-                generation = self.model_client.generate(
+                generation = invoke_model(
+                    "synthesis",
                     synthesis_messages(
                         title, mapped_chunks, pages_without_text, response_language
                     ),
-                    {"max_tokens": FINAL_MAX_TOKENS},
+                    {"max_tokens": SYNTHESIS_MAX_TOKENS},
                 )
-                metrics["model_latency_ms_sum"] += generation.get("latency_ms", 0.0) or 0.0
                 if generation["status"] == "error":
                     error = generation.get("error") or {}
                     raise _DocumentError(
