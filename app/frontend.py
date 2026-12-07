@@ -115,6 +115,7 @@ def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
             st.session_state["summary_result"] = backend.summarize_document(
                 sample_pdf() if use_sample else uploaded.getvalue(),
                 "reading-card.pdf" if use_sample else uploaded.name,
+                response_language=locale,
             )
     result = st.session_state.get("summary_result")
     if not result:
