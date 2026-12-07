@@ -29,8 +29,11 @@ Use summarize_document_with_metrics() to receive the normal result plus:
 - strategy: direct or parallel_map_reduce
 - extraction_ms
 - generation_wall_ms
-- model_latency_ms_sum
-- model_calls
+- model_latency_ms_sum: sum of provider-reported latency for calls that actually ran
+- model_wall_ms_sum: sum of wall-clock time spent inside each client call (may exceed generation_wall_ms when calls overlap)
+- model_calls: actual number of calls invoked, including failed calls
+- model_calls_planned: expected calls for the selected strategy
+- model_call_details: per-call stage, status, wall time, reported latency, prompt character count, token limit, and error code (no prompt text or secrets)
 - chunk_count
 - total_ms
 
@@ -52,7 +55,9 @@ Run a real-model PDF test:
 
     python evaluation/test_pdf_summary_v2.py "D:\path\to\paper.pdf" --language zh-CN
 
-The CLI reads the existing .env Qwen configuration and prints summary text, key points, model-call count, extraction time, generation time, and total latency. It does not save the uploaded PDF or summary to disk.
+The CLI reads the existing .env Qwen configuration and prints summary text, key points, extraction time, generation time, total latency, and a per-call breakdown for direct/map/synthesis requests. It does not save the uploaded PDF or summary to disk.
+
+For a controlled concurrency comparison, keep the same PDF, model, language, timeout, and environment, and run the command separately with `--workers 1` and `--workers 3`. The existing `--workers 2` run is the reference point. Compare total latency, generation wall time, per-map-call latency, and any rate-limit/timeout errors. Do not assume a higher worker count is faster; provider-side queuing and rate limits can make it slower.
 
 ## Current limitations
 
