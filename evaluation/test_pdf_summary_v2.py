@@ -72,6 +72,20 @@ def main() -> int:
     print("\n========== PERFORMANCE ==========")
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
     print(f"Total latency: {result['latency_ms'] / 1000:.2f} seconds")
+    print("\n========== MODEL CALL BREAKDOWN ==========")
+    print(
+        f"Actual calls: {metrics.get('model_calls', 0)} / "
+        f"planned: {metrics.get('model_calls_planned', 0)}"
+    )
+    for call in metrics.get("model_call_details", []):
+        error = f" | error={call['error_code']}" if call.get("error_code") else ""
+        print(
+            f"{call['stage']:<12} {call['status']:<9} "
+            f"wall={call['wall_ms']:>8.1f} ms | "
+            f"reported={call['reported_latency_ms']:>8.1f} ms | "
+            f"prompt={call['prompt_chars']:>7} chars"
+            f"{error}"
+        )
 
     print("\n========== RESULT ==========")
     print(f"Status: {result['status']}")
