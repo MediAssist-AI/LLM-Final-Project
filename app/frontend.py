@@ -66,7 +66,7 @@ def question_tab(backend: AppBackend, demo: bool, locale: str) -> None:
             st.text(query)
         with st.chat_message("assistant"):
             with st.spinner(tr(locale, "query_spinner")):
-                result = backend.answer_question(query)
+                result = backend.answer_question(query, response_language=locale)
             show_answer(result, locale)
         history.append((query, result))
 
