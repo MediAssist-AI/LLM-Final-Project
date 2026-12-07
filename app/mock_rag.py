@@ -31,7 +31,7 @@ class MockRAGService:
             "latency_ms": 0.0,
         }
 
-    def answer_question(self, query: str) -> AnswerResult:
+    def answer_question(self, query: str, response_language: str | None = None) -> AnswerResult:
         retrieval = self.search_medical_knowledge(query)
         matches = bool(retrieval["evidence"])
         return {
