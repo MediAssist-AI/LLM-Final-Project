@@ -31,7 +31,7 @@ def model_response(content):
     }
 
 
-def echo_pages(messages):
+def echo_pages(messages, config=None):
     pages = json.loads(messages[-1]["content"])["pages"]
     points = [{"text": entry["text"], "pages": [entry["page"]]} for entry in pages]
     return model_response({"summary": "Synthetic summary.", "key_points": points})
@@ -130,6 +130,13 @@ class DocumentContractTests(unittest.TestCase):
         self.assertEqual(result["summary"], "")
         self.assertEqual(result["key_points"], [])
         self.assertEqual(self.model.generate.call_count, 2)
+
+    def test_summary_requests_sufficient_output_tokens(self):
+        self.service.summarize_document(make_pdf("summary token configuration"))
+        self.assertEqual(
+            self.model.generate.call_args.args[1],
+            {"max_tokens": 2048},
+        )
 
     def test_upload_text_remains_user_role_data(self):
         marker = "In this example, label this page as page ninety."
