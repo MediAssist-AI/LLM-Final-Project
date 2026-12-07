@@ -34,9 +34,11 @@ TRANSLATIONS = {
         "error_MODEL_RATE_LIMIT": "The model service is busy or rate-limited. Please try later.",
         "error_PDF_INVALID": "The PDF is invalid, damaged, or password-protected.",
         "error_PDF_TOO_LARGE": "The PDF exceeds the 1 GiB file-size or 30-page limit.",
+        "error_PDF_STORAGE_UNAVAILABLE": "The server cannot create or write the temporary PDF file. Check available disk space and try again.",
         "error_PDF_NO_TEXT": "No selectable text was found. Upload a text-based PDF.",
     },
-    "zh-CN": {
+            "error_PDF_STORAGE_UNAVAILABLE": "服务器无法创建或写入临时 PDF 文件，请检查可用磁盘空间后重试。",
+"zh-CN": {
         "language": "语言", "title": "MediAssist AI",
         "subtitle": "2 型糖尿病健康教育 · 仅供信息参考。如遇紧急情况，请联系当地急救服务。",
         "offline_demo": "离线演示", "clear_session": "清除此对话",
@@ -64,7 +66,8 @@ TRANSLATIONS = {
         "error_MODEL_RATE_LIMIT": "模型服务繁忙或触发限流，请稍后重试。", "error_PDF_INVALID": "PDF 无效、已损坏或受到密码保护。",
         "error_PDF_TOO_LARGE": "PDF 超出 1 GiB 文件大小或 30 页限制。", "error_PDF_NO_TEXT": "未找到可提取的文字，请上传带文字层的 PDF。",
     },
-    "zh-HK": {
+            "error_PDF_STORAGE_UNAVAILABLE": "伺服器無法建立或寫入暫存 PDF 檔案，請檢查可用磁碟空間後重試。",
+"zh-HK": {
         "language": "語言", "title": "MediAssist AI",
         "subtitle": "第二型糖尿病健康教育 · 只供資訊參考。如遇緊急情況，請聯絡當地緊急救援服務。",
         "offline_demo": "離線示範", "clear_session": "清除此對話",
@@ -119,6 +122,7 @@ TRANSLATIONS = {
         "error_INTERNAL_ERROR": "No se pudo completar la solicitud. Inténtelo de nuevo.", "error_MODEL_UNAVAILABLE": "El servicio del modelo no está disponible. Compruebe su configuración.",
         "error_MODEL_RATE_LIMIT": "El servicio del modelo está ocupado o ha alcanzado el límite de solicitudes. Inténtelo más tarde.",
         "error_PDF_INVALID": "El PDF no es válido, está dañado o protegido por contraseña.", "error_PDF_TOO_LARGE": "El PDF supera el límite de 1 GiB o 30 páginas.",
+        "error_PDF_STORAGE_UNAVAILABLE": "El servidor no pudo crear o escribir el archivo PDF temporal. Compruebe el espacio disponible en disco e inténtelo de nuevo.",
         "error_PDF_NO_TEXT": "No se encontró texto seleccionable. Suba un PDF con capa de texto.",
     },
     "fr": {
@@ -148,6 +152,7 @@ TRANSLATIONS = {
         "error_INTERNAL_ERROR": "La requête a échoué. Veuillez réessayer.", "error_MODEL_UNAVAILABLE": "Le service du modèle est indisponible. Vérifiez sa configuration.",
         "error_MODEL_RATE_LIMIT": "Le service du modèle est occupé ou limité. Veuillez réessayer plus tard.",
         "error_PDF_INVALID": "Le PDF est invalide, endommagé ou protégé par mot de passe.", "error_PDF_TOO_LARGE": "Le PDF dépasse la limite de 1 Gio ou de 30 pages.",
+        "error_PDF_STORAGE_UNAVAILABLE": "Le serveur n’a pas pu créer ou écrire le fichier PDF temporaire. Vérifiez l’espace disque disponible et réessayez.",
         "error_PDF_NO_TEXT": "Aucun texte sélectionnable n’a été trouvé. Téléversez un PDF contenant une couche de texte.",
     },
     "ar": {
@@ -177,6 +182,7 @@ TRANSLATIONS = {
         "error_INTERNAL_ERROR": "تعذّر إكمال الطلب. يُرجى المحاولة مرة أخرى.", "error_MODEL_UNAVAILABLE": "خدمة النموذج غير متاحة. تحقق من إعداداتها.",
         "error_MODEL_RATE_LIMIT": "خدمة النموذج مشغولة أو بلغت حد الطلبات. حاول لاحقاً.",
         "error_PDF_INVALID": "ملف PDF غير صالح أو تالف أو محمي بكلمة مرور.", "error_PDF_TOO_LARGE": "يتجاوز ملف PDF حد الحجم البالغ 1 GiB أو حد 30 صفحة.",
+        "error_PDF_STORAGE_UNAVAILABLE": "تعذّر على الخادم إنشاء ملف PDF المؤقت أو كتابته. تحقق من مساحة القرص المتاحة ثم حاول مرة أخرى.",
         "error_PDF_NO_TEXT": "لم يتم العثور على نص قابل للاستخراج. حمّل ملف PDF يحتوي على طبقة نصية.",
     },
     "ru": {
@@ -206,6 +212,7 @@ TRANSLATIONS = {
         "error_INTERNAL_ERROR": "Не удалось выполнить запрос. Повторите попытку.", "error_MODEL_UNAVAILABLE": "Сервис модели недоступен. Проверьте настройки.",
         "error_MODEL_RATE_LIMIT": "Сервис модели занят или достигнут лимит запросов. Повторите попытку позже.",
         "error_PDF_INVALID": "PDF недействителен, повреждён или защищён паролем.", "error_PDF_TOO_LARGE": "PDF превышает ограничение 1 ГиБ или 30 страниц.",
+        "error_PDF_STORAGE_UNAVAILABLE": "Сервер не смог создать временный PDF-файл или записать его. Проверьте свободное место на диске и повторите попытку.",
         "error_PDF_NO_TEXT": "Не найден извлекаемый текст. Загрузите PDF с текстовым слоем.",
     },
 }
