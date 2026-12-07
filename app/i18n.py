@@ -37,7 +37,6 @@ TRANSLATIONS = {
         "error_PDF_STORAGE_UNAVAILABLE": "The server cannot create or write the temporary PDF file. Check available disk space and try again.",
         "error_PDF_NO_TEXT": "No selectable text was found. Upload a text-based PDF.",
     },
-            "error_PDF_STORAGE_UNAVAILABLE": "服务器无法创建或写入临时 PDF 文件，请检查可用磁盘空间后重试。",
 "zh-CN": {
         "language": "语言", "title": "MediAssist AI",
         "subtitle": "2 型糖尿病健康教育 · 仅供信息参考。如遇紧急情况，请联系当地急救服务。",
@@ -65,8 +64,8 @@ TRANSLATIONS = {
         "error_INTERNAL_ERROR": "处理失败，请稍后重试。", "error_MODEL_UNAVAILABLE": "模型服务不可用，请检查配置。",
         "error_MODEL_RATE_LIMIT": "模型服务繁忙或触发限流，请稍后重试。", "error_PDF_INVALID": "PDF 无效、已损坏或受到密码保护。",
         "error_PDF_TOO_LARGE": "PDF 超出 1 GiB 文件大小或 30 页限制。", "error_PDF_NO_TEXT": "未找到可提取的文字，请上传带文字层的 PDF。",
+        "error_PDF_STORAGE_UNAVAILABLE": "服务器无法创建或写入临时 PDF 文件，请检查可用磁盘空间后重试。",
     },
-            "error_PDF_STORAGE_UNAVAILABLE": "伺服器無法建立或寫入暫存 PDF 檔案，請檢查可用磁碟空間後重試。",
 "zh-HK": {
         "language": "語言", "title": "MediAssist AI",
         "subtitle": "第二型糖尿病健康教育 · 只供資訊參考。如遇緊急情況，請聯絡當地緊急救援服務。",
@@ -94,6 +93,7 @@ TRANSLATIONS = {
         "error_INTERNAL_ERROR": "處理失敗，請稍後再試。", "error_MODEL_UNAVAILABLE": "模型服務無法使用，請檢查設定。",
         "error_MODEL_RATE_LIMIT": "模型服務繁忙或已達流量限制，請稍後再試。", "error_PDF_INVALID": "PDF 無效、已損壞或受密碼保護。",
         "error_PDF_TOO_LARGE": "PDF 超出 1 GiB 檔案大小或 30 頁限制。", "error_PDF_NO_TEXT": "找不到可擷取的文字，請上載含文字層的 PDF。",
+        "error_PDF_STORAGE_UNAVAILABLE": "伺服器無法建立或寫入暫存 PDF 檔案，請檢查可用磁碟空間後重試。",
     },
     "es": {
         "language": "Idioma", "title": "MediAssist AI",
