@@ -31,8 +31,10 @@ def _zh(query):
     return bool(re.search(r'[\u3400-\u9fff]', query))
 
 
-def _message(query, zh, en):
-    return zh if _zh(query) else en
+def _message(query, zh, en, response_language=None):
+    if response_language in ("zh-CN", "zh-HK"):
+        return zh
+    return en if response_language == "en" else (zh if _zh(query) else en)
 
 
 # Narrow, deliberately non-exhaustive rules for public educational demos.
