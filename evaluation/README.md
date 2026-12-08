@@ -28,7 +28,7 @@ From the repository root, in the Python environment that has the RAG dependencie
 python -m evaluation.evaluate_retrieval --index-dir data/index --top-k 5
 ```
 
-The script uses the production threshold from `RAG_MIN_SCORE`, or `DEFAULT_MIN_SCORE` if the environment variable is unset. It does not call Qwen.
+The script uses the production threshold from `RAG_MIN_SCORE`, or `DEFAULT_MIN_SCORE` if the environment variable is unset. It warms up FAISS/BGE-M3 with the first query before measuring the benchmark cases, reports warm-up latency separately, and records SHA-256 fingerprints for both index files. Reported per-query latency is therefore steady-state retrieval latency. It does not call Qwen.
 
 To save a machine-readable report:
 
