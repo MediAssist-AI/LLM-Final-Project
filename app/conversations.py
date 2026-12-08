@@ -66,6 +66,28 @@ def append_turn(
     return True
 
 
+def rename_conversation(
+    state: Any,
+    conversation_id: str,
+    title: str,
+    title_limit: int = 36,
+) -> bool:
+    """Rename one conversation and prevent its first question from replacing the title."""
+    conversation = state.get("conversations", {}).get(conversation_id)
+    if conversation is None:
+        return False
+
+    normalized_title = " ".join(str(title).split())
+    if not normalized_title:
+        return False
+    if len(normalized_title) > title_limit:
+        normalized_title = normalized_title[: title_limit - 1].rstrip() + "…"
+
+    conversation["title"] = normalized_title
+    conversation["is_new"] = False
+    return True
+
+
 def delete_conversation(state: Any, conversation_id: str, default_title: str) -> bool:
     conversations = state.get("conversations", {})
     if conversation_id not in conversations:
