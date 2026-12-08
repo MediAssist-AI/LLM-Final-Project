@@ -47,7 +47,7 @@ In diagnostic mode, the script reports ranking metrics but leaves abstention met
 To test the metric implementation without loading FAISS or BGE-M3:
 
 ```powershell
-python -m unittest tests.test_retrieval_evaluation -v
+python -m unittest discover -s tests -p "test_retrieval_evaluation.py" -v
 ```
 
 ## Interpretation and next steps
