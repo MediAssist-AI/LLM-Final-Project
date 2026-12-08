@@ -9,19 +9,23 @@ python -m pip install -r requirements.txt
 python -m streamlit run app/frontend.py
 ```
 
-打开 `http://127.0.0.1:8501/?demo=1` 可直接演练。离线问答使用虚构资料，文档处理仍执行真实 PDF 校验和页面解析，随后按页摘录。关闭侧栏「离线演示」即可使用配置的真实服务。切换模式清除上一次问答和摘要结果。
+普通地址 `http://127.0.0.1:8501` 使用已配置的真实服务。开发人员可额外打开 `http://127.0.0.1:8501/?demo=1` 进入隐藏的离线演示模式；该模式使用虚构问答资料，文档处理仍执行真实 PDF 校验和页面解析，随后按页摘录。离线模式不再作为普通用户的侧栏开关显示。
+
+侧栏提供 **New chat** 和历史对话列表，每条对话可单独删除。聊天记录保存在当前 Streamlit 浏览器会话的 session state 中，不写入共享数据库；会话结束或刷新导致 Streamlit 会话重建后，记录不会保留。若要跨浏览器会话持久保存，必须先增加用户身份认证和按用户隔离的存储，不能让未登录访客共用聊天记录。
 
 | 操作 | 可以核对的结果 |
 | --- | --- |
 | 点击示例问题，展开「查看引用原文」 | 来源编号、文件名、第 1 页和引用原文 |
 | 输入示例以外的问题 | 显示证据不足，不生成补充回答 |
+| 在侧栏点击 **New chat** | 新建一条独立对话，原有对话仍保留在当前会话列表 |
+| 在侧栏选择历史对话 | 显示该对话自己的问答记录 |
+| 点击某条对话旁的删除符号 | 只删除该条对话；删除最后一条时自动创建空白对话 |
 | 在「证据工具」用编号查询或按问题检索 | 查到原文，或显示未找到、非法输入、服务不可用等状态 |
 | 在「PDF 摘要」下载两页示例并上传，或直接使用内置示例 | 显示文件名、按页要点及原文第 1、2 页；更换文件清除上次摘要 |
-| 点击「清空本次会话」 | 问答记录、上传文件和摘要清空 |
 
 ## 托管 Streamlit
 
-使用 Streamlit Community Cloud 时选择包含这些改动的仓库分支，入口填 `app/frontend.py`，Python 选 3.11，安装根目录的 `requirements.txt`。把部署方提供的模型配置放在平台 Secrets（顶层的 `QWEN_BASE_URL`、`QWEN_MODEL` 和按需的 `QWEN_API_KEY`）。自托管运行 `python -m streamlit run app/frontend.py --server.address 0.0.0.0 --server.port 8501`，由平台提供 HTTPS 和 WebSocket 转发。部署后检验 `/_stcore/health` 及上述两条用户流程。单独安装本分支即可提供离线演示；真实问答还需冯梁提供的 RAG 包、依赖和索引。
+使用 Streamlit Community Cloud 时选择包含这些改动的仓库分支，入口填 `app/frontend.py`，Python 选 3.11，安装根目录的 `requirements.txt`。把部署方提供的模型配置放在平台 Secrets（顶层的 `QWEN_BASE_URL`、`QWEN_MODEL` 和按需的 `QWEN_API_KEY`）。自托管运行 `python -m streamlit run app/frontend.py --server.address 0.0.0.0 --server.port 8501`，由平台提供 HTTPS 和 WebSocket 转发。部署后检验 `/_stcore/health` 及上述用户流程。隐藏离线演示可通过 `?demo=1` 访问；普通用户界面不显示离线演示切换开关。真实问答需要有效的 Qwen 配置、RAG 依赖和可用索引。
 
 ## GitHub Pages、入口和二维码
 
@@ -39,7 +43,6 @@ python -m http.server 8511 --bind 127.0.0.1 --directory _site
 
 冯梁接管已有的 `app/model_client.py`、Qwen 服务选型和配置，并负责 RAG 与评估。学长在 `app/backend.py` 注入客户端与服务，维护交互、PDF 摘要、工具路由和应用部署。工具面板由用户选择检索或来源查询，每次提交执行一个工具；错误沿用原服务状态，用户可修改参数重试或回到问答。此演示不使用模型自主选工具。
 
-
 ## Language support and platform documentation
 
 The Streamlit application interface supports English (default), Simplified Chinese, Hong Kong/Macau Traditional Chinese, Spanish, French, Arabic and Russian. The selected language is applied to interface labels, controlled application errors, RAG response instructions and PDF-summary instructions. The offline fixture intentionally contains fictional Chinese source text; source excerpts remain in their original language.
@@ -47,7 +50,6 @@ The Streamlit application interface supports English (default), Simplified Chine
 The project showcase at `site/index.html` has its own language selector for the same seven languages. It translates the project description, walkthrough information, QR/demo labels and this deployment explanation. This is the project-controlled alternative for localized help.
 
 The Streamlit **Deploy** dialog and its built-in **Learn more** links are owned by Streamlit/the hosting provider. Their destination pages are external documentation, so this repository cannot force those third-party pages to use the application's selected language. Do not present those external pages as translated by the app.
-
 
 ## Large PDF uploads
 
