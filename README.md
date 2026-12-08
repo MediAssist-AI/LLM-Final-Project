@@ -91,4 +91,12 @@ Use curated public healthcare education materials and synthetic demonstration PD
 
 ## Evaluation
 
-The planned evaluation compares the same base LLM with and without retrieval augmentation. Retrieval performance, answer accuracy, citation support, unsupported claims, insufficient-evidence handling and response latency will be measured. Document summarization will be evaluated separately. Results will be published only after experiments are run.
+The planned answer-level evaluation compares the same base LLM with and without retrieval augmentation. It will measure answer accuracy, citation support, unsupported claims, insufficient-evidence handling and response latency. Document summarization will be evaluated separately.
+
+A technical retrieval-only benchmark is available at [evaluation/README.md](evaluation/README.md). Run it from the repository root with:
+
+```sh
+python -m evaluation.evaluate_retrieval --index-dir data/index --top-k 5
+```
+
+It reports Recall@K, Hit Rate@K, MRR@K, threshold/abstention behaviour and retrieval latency. The current 26-case query set is provisional and its source labels require review. The pilot corpus metadata currently marks source review as pending; retrieval metrics must not be described as clinical validation or medical accuracy. This retrieval benchmark does not call Qwen.
