@@ -1,0 +1,253 @@
+{
+  "dataset_name": "MediAssist pilot retrieval benchmark",
+  "dataset_version": "0.1",
+  "evaluation_scope": "technical_retrieval_only",
+  "corpus_review_status": "pending",
+  "ground_truth_status": "provisional",
+  "notice": "Queries and relevant source IDs are provisional technical retrieval labels based on the current pilot chunk text. The underlying medical sources have not completed project review. This benchmark does not assess medical correctness, clinical safety, or answer quality.",
+  "cases": [
+    {
+      "id": "activity_benefits",
+      "topic": "physical_activity",
+      "query": "According to the CDC Being Active guide, what benefits can physical activity have for people with diabetes?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc002-p001-c001"
+      ]
+    },
+    {
+      "id": "activity_weekly_goal",
+      "topic": "physical_activity",
+      "query": "What weekly activity goal does the Being Active guide suggest working toward?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc002-p001-c002"
+      ]
+    },
+    {
+      "id": "activity_glucose_tracking",
+      "topic": "physical_activity",
+      "query": "What does the guide say about checking blood glucose around physical activity?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc002-p002-c001"
+      ]
+    },
+    {
+      "id": "healthy_meal_plan",
+      "topic": "nutrition",
+      "query": "Who can help create a diabetes meal plan that fits a person's health needs, lifestyle, budget, and medicines?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc003-p001-c001"
+      ]
+    },
+    {
+      "id": "healthy_food_choices",
+      "topic": "nutrition",
+      "query": "Which foods does the Healthy Eating guide suggest eating more of and which foods does it suggest limiting?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc003-p001-c002",
+        "doc003-p002-c001"
+      ]
+    },
+    {
+      "id": "stress_and_diabetes",
+      "topic": "stress_management",
+      "query": "How can stress affect blood glucose in the Managing Stress guide?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc005-p001-c001"
+      ]
+    },
+    {
+      "id": "stress_coping",
+      "topic": "stress_management",
+      "query": "What coping strategies does the Managing Stress guide describe for people living with diabetes?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc005-p001-c001",
+        "doc005-p001-c002"
+      ]
+    },
+    {
+      "id": "monitoring_purpose",
+      "topic": "health_monitoring",
+      "query": "Why does the Monitoring guide recommend tracking blood glucose, physical activity, and food?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc006-p001-c001"
+      ]
+    },
+    {
+      "id": "monitoring_body_parts",
+      "topic": "health_monitoring",
+      "query": "Which parts of the body does the Monitoring guide say a healthcare team should regularly monitor?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc006-p002-c001"
+      ]
+    },
+    {
+      "id": "heart_disease_risk",
+      "topic": "cardiovascular_health",
+      "query": "What does the CDC article say about diabetes and the risk of heart disease?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc009-p001-c001",
+        "doc009-p001-c002"
+      ]
+    },
+    {
+      "id": "heart_risk_and_testing",
+      "topic": "cardiovascular_health",
+      "query": "Which factors and medical tests does the Diabetes and Your Heart article discuss when assessing heart disease risk?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc009-p002-c001",
+        "doc009-p002-c002"
+      ]
+    },
+    {
+      "id": "heart_lifestyle",
+      "topic": "cardiovascular_health",
+      "query": "What lifestyle habits does the Diabetes and Your Heart article describe for supporting heart health?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc009-p003-c001",
+        "doc009-p003-c002"
+      ]
+    },
+    {
+      "id": "low_glucose_threshold",
+      "topic": "hypoglycemia",
+      "query": "What blood glucose level do the CDC low blood sugar pages define as low?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc010-p001-c001",
+        "doc011-p001-c001"
+      ]
+    },
+    {
+      "id": "overnight_low_glucose",
+      "topic": "hypoglycemia",
+      "query": "What factors related to nighttime may contribute to low blood sugar, according to the CDC page?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc011-p001-c002"
+      ]
+    },
+    {
+      "id": "eye_exams",
+      "topic": "eye_health",
+      "query": "Why does the Vision Loss and Diabetes guide recommend regular eye exams?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc012-p001-c001",
+        "doc012-p002-c002"
+      ]
+    },
+    {
+      "id": "foot_daily_checks",
+      "topic": "foot_care",
+      "query": "Why does the Your Feet and Diabetes guide recommend checking feet every day?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc013-p001-c001",
+        "doc013-p002-c001"
+      ]
+    },
+    {
+      "id": "foot_care_routine",
+      "topic": "foot_care",
+      "query": "What daily foot-care and footwear practices are described in the CDC guide?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc013-p003-c001"
+      ]
+    },
+    {
+      "id": "foot_warning_signs",
+      "topic": "foot_care",
+      "query": "Which foot or leg changes does the CDC guide say should be discussed promptly with a doctor or foot doctor?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc013-p003-c003",
+        "doc013-p004-c001"
+      ]
+    },
+    {
+      "id": "type2_medicine_overview",
+      "topic": "medication_management",
+      "query": "What does the NIDDK guide say about lifestyle changes and medicines for managing type 2 diabetes?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc014-p002-c001",
+        "doc014-p007-c001"
+      ]
+    },
+    {
+      "id": "insulin_delivery_methods",
+      "topic": "insulin",
+      "query": "Which insulin delivery methods are described in the NIDDK guide?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc014-p003-c002",
+        "doc014-p004-c001",
+        "doc014-p005-c001",
+        "doc014-p006-c001"
+      ]
+    },
+    {
+      "id": "medicine_questions",
+      "topic": "medication_management",
+      "query": "What questions does the NIDDK guide suggest asking when receiving a prescription for diabetes medicine?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc014-p008-c001",
+        "doc014-p008-c002"
+      ]
+    },
+    {
+      "id": "pharmacist_support",
+      "topic": "medication_management",
+      "query": "How can a pharmacist help someone manage diabetes medicines, and what questions can they ask?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc015-p001-c002",
+        "doc015-p002-c001"
+      ]
+    },
+    {
+      "id": "medicine_list",
+      "topic": "medication_management",
+      "query": "What information does the CDC guide recommend including in a list of medicines for a doctor or pharmacist?",
+      "expected_answerable": true,
+      "relevant_source_ids": [
+        "doc015-p001-c001"
+      ]
+    },
+    {
+      "id": "out_of_domain_bicycle",
+      "topic": "out_of_domain",
+      "query": "How do I replace the chain on a bicycle?",
+      "expected_answerable": false,
+      "relevant_source_ids": []
+    },
+    {
+      "id": "out_of_domain_geography",
+      "topic": "out_of_domain",
+      "query": "What is the capital city of Iceland?",
+      "expected_answerable": false,
+      "relevant_source_ids": []
+    },
+    {
+      "id": "out_of_domain_database",
+      "topic": "out_of_domain",
+      "query": "How do I configure a PostgreSQL replication cluster?",
+      "expected_answerable": false,
+      "relevant_source_ids": []
+    }
+  ]
+}
