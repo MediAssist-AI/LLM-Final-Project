@@ -31,13 +31,38 @@ class MockRAGService:
             "latency_ms": 0.0,
         }
 
-    def answer_question(self, query: str, response_language: str | None = None) -> AnswerResult:
+    def answer_question(
+        self,
+        query: str,
+        response_language: str | None = None,
+        cancellation_token=None,
+        on_delta=None,
+    ) -> AnswerResult:
+        if cancellation_token is not None and cancellation_token.is_cancelled:
+            return {
+                "status": "error",
+                "answer": "",
+                "citations": [],
+                "evidence": [],
+                "insufficient_evidence": False,
+                "latency_ms": 0.0,
+                "error": {
+                    "code": "GENERATION_CANCELLED",
+                    "message": "Generation was stopped.",
+                    "retryable": False,
+                },
+            }
         retrieval = self.search_medical_knowledge(query)
         matches = bool(retrieval["evidence"])
+        answer = (
+            "【虚构联调数据】示例资料演示如何核对引用页码 [demo-p001-c001]。"
+            if matches else "【虚构联调数据】示例资料没有覆盖这个问题。"
+        )
+        if on_delta is not None:
+            on_delta(answer)
         return {
             "status": "ok" if matches else "insufficient_evidence",
-            "answer": ("【虚构联调数据】示例资料演示如何核对引用页码 [demo-p001-c001]。"
-                       if matches else "【虚构联调数据】示例资料没有覆盖这个问题。"),
+            "answer": answer,
             "citations": [_EVIDENCE["source_id"]] if matches else [],
             "evidence": retrieval["evidence"],
             "insufficient_evidence": not matches,

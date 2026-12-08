@@ -15,7 +15,11 @@ class LocalizationTests(unittest.TestCase):
                 self.assertNotEqual(translate(locale, "tab_qa"), "tab_qa")
                 self.assertNotEqual(translate(locale, "upload_label"), "upload_label")
                 self.assertNotEqual(translate(locale, "generate_summary"), "generate_summary")
-                for key in ("chat_history", "rename_chat", "save_rename", "delete_chat"):
+                for key in (
+                    "chat_history", "rename_chat", "save_rename", "delete_chat",
+                    "stop_generation", "stopping_generation", "generation_stopped",
+                    "generation_searching", "generation_streaming", "response_time",
+                ):
                     self.assertNotEqual(translate(locale, key), key)
 
     def test_error_messages_are_localized(self):

@@ -1,6 +1,10 @@
 """Run from the repository root with python -m streamlit run app/frontend.py."""
 
+from concurrent.futures import Future
+from queue import Empty, Queue
+from threading import Thread
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import streamlit as st
 
@@ -19,6 +23,7 @@ from app.i18n import error_message, translate as tr
 from shared.locales import LANGUAGE_NAMES
 from shared.limits import MAX_PDF_UPLOAD_BYTES
 from shared.contracts import AnswerResult, ErrorInfo, Evidence
+from shared.cancellation import CancellationToken
 
 
 def show_error(error: ErrorInfo, locale: str) -> None:
@@ -42,13 +47,17 @@ def show_source(source: Evidence, locale: str) -> None:
 def show_answer(result: AnswerResult, locale: str) -> None:
     status = result["status"]
     if status == "error":
-        show_error(result["error"], locale)
+        if result.get("error", {}).get("code") == "GENERATION_CANCELLED":
+            st.info(tr(locale, "generation_stopped"))
+        else:
+            show_error(result["error"], locale)
     elif status == "urgent":
         st.error(result["answer"])
     elif status in {"insufficient_evidence", "out_of_scope"}:
         st.warning(result["answer"])
     elif status == "ok":
         st.text(result["answer"])
+        st.caption(tr(locale, "response_time", seconds=f"{result['latency_ms'] / 1000:.1f}"))
         with st.expander(tr(locale, "view_citations")):
             for source in cited_evidence(result):
                 show_source(source, locale)
@@ -56,8 +65,14 @@ def show_answer(result: AnswerResult, locale: str) -> None:
 
 def render_chat_sidebar(locale: str) -> None:
     conversations = ensure_conversations(st.session_state, tr(locale, "new_chat"))
+    generation_active = st.session_state.get("active_generation") is not None
 
-    if st.sidebar.button(tr(locale, "new_chat"), key="new_chat_button", use_container_width=True):
+    if st.sidebar.button(
+        tr(locale, "new_chat"),
+        key="new_chat_button",
+        use_container_width=True,
+        disabled=generation_active,
+    ):
         create_conversation(st.session_state, tr(locale, "new_chat"))
         st.rerun()
 
@@ -100,6 +115,7 @@ def render_chat_sidebar(locale: str) -> None:
             key=f"open_chat_{conversation_id}",
             type="primary" if conversation_id == active_id else "secondary",
             use_container_width=True,
+            disabled=generation_active,
         ):
             st.session_state["active_conversation_id"] = conversation_id
             st.rerun()
@@ -108,6 +124,7 @@ def render_chat_sidebar(locale: str) -> None:
             "⋯",
             help=tr(locale, "chat_actions"),
             use_container_width=True,
+            disabled=generation_active,
         ):
             title_input = st.text_input(
                 tr(locale, "chat_title"),
@@ -119,6 +136,7 @@ def render_chat_sidebar(locale: str) -> None:
                 tr(locale, "rename_chat"),
                 key=f"rename_chat_{conversation_id}",
                 use_container_width=True,
+                disabled=generation_active,
             ):
                 if rename_conversation(st.session_state, conversation_id, title_input):
                     st.rerun()
@@ -128,11 +146,126 @@ def render_chat_sidebar(locale: str) -> None:
                 key=f"delete_chat_{conversation_id}",
                 type="primary",
                 use_container_width=True,
+                disabled=generation_active,
             ):
                 delete_conversation(
                     st.session_state, conversation_id, tr(locale, "new_chat")
                 )
                 st.rerun()
+
+
+def _answer_worker(
+    backend: AppBackend,
+    query: str,
+    locale: str,
+    cancellation_token: CancellationToken,
+    updates: Queue,
+    future: Future,
+) -> None:
+    def on_delta(piece: str) -> None:
+        # Do not expose unvalidated partial medical text. Only record activity;
+        # the complete answer is shown after citation validation succeeds.
+        updates.put(("delta", len(piece)))
+
+    try:
+        future.set_result(
+            backend.answer_question(
+                query,
+                response_language=locale,
+                cancellation_token=cancellation_token,
+                on_delta=on_delta,
+            )
+        )
+    except Exception:
+        future.set_exception(RuntimeError("The answer task failed."))
+
+
+def start_answer_generation(
+    backend: AppBackend, query: str, locale: str, conversation_id: str
+) -> None:
+    cancellation_token = CancellationToken()
+    updates: Queue = Queue()
+    future: Future = Future()
+    task_id = uuid4().hex
+    task = {
+        "id": task_id,
+        "query": query,
+        "locale": locale,
+        "conversation_id": conversation_id,
+        "cancellation_token": cancellation_token,
+        "updates": updates,
+        "future": future,
+        "received_chars": 0,
+        "cancel_requested": False,
+    }
+    st.session_state["active_generation"] = task
+    worker = Thread(
+        target=_answer_worker,
+        args=(backend, query, locale, cancellation_token, updates, future),
+        name=f"mediassist-answer-{task_id[:8]}",
+        daemon=True,
+    )
+    task["worker"] = worker
+    worker.start()
+
+
+@st.fragment(run_every=0.4)
+def render_active_generation(locale: str) -> None:
+    task = st.session_state.get("active_generation")
+    if task is None:
+        return
+
+    while True:
+        try:
+            kind, value = task["updates"].get_nowait()
+        except Empty:
+            break
+        if kind == "delta":
+            task["received_chars"] += value
+
+    if task["future"].done():
+        try:
+            result = task["future"].result()
+        except Exception:
+            result = {
+                "status": "error",
+                "answer": "",
+                "citations": [],
+                "evidence": [],
+                "insufficient_evidence": False,
+                "latency_ms": 0.0,
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "The request failed. Please try again.",
+                    "retryable": True,
+                },
+            }
+        append_turn(
+            st.session_state,
+            task["conversation_id"],
+            task["query"],
+            result,
+            tr(locale, "new_chat"),
+        )
+        st.session_state.pop("active_generation", None)
+        st.rerun()
+        return
+
+    status_key = "generation_streaming" if task["received_chars"] else "generation_searching"
+    status_col, stop_col = st.columns([0.82, 0.18], gap="small")
+    if task["cancel_requested"]:
+        status_col.caption(tr(locale, "stopping_generation"))
+    else:
+        status_col.caption(tr(locale, status_key))
+        if stop_col.button(
+            tr(locale, "stop_generation"),
+            key=f"stop_generation_{task['id']}",
+            type="primary",
+            use_container_width=True,
+        ):
+            task["cancel_requested"] = True
+            task["cancellation_token"].cancel()
+            st.rerun(scope="fragment")
 
 
 def question_tab(backend: AppBackend, demo: bool, locale: str) -> None:
@@ -150,23 +283,27 @@ def question_tab(backend: AppBackend, demo: bool, locale: str) -> None:
         with st.chat_message("assistant"):
             show_answer(turn["result"], locale)
 
-    example = demo and st.button(tr(locale, "run_example"))
-    typed = st.chat_input(tr(locale, "ask_placeholder"))
-    query = DEMO_QUESTION if example else typed
-    if query:
+    active_task = st.session_state.get("active_generation")
+    if active_task is not None and active_task["conversation_id"] == conversation_id:
         with st.chat_message("user"):
-            st.text(query)
+            st.text(active_task["query"])
         with st.chat_message("assistant"):
-            with st.spinner(tr(locale, "query_spinner")):
-                result = backend.answer_question(query, response_language=locale)
-            show_answer(result, locale)
-        append_turn(
-            st.session_state,
-            conversation_id,
-            query,
-            result,
-            tr(locale, "new_chat"),
-        )
+            status_key = (
+                "generation_streaming"
+                if active_task["received_chars"]
+                else "generation_searching"
+            )
+            st.caption(tr(locale, status_key))
+
+    example = demo and st.button(
+        tr(locale, "run_example"), disabled=active_task is not None
+    )
+    typed = st.chat_input(
+        tr(locale, "ask_placeholder"), disabled=active_task is not None
+    )
+    query = DEMO_QUESTION if example else typed
+    if query and active_task is None:
+        start_answer_generation(backend, query, locale, conversation_id)
         st.rerun()
 
 
@@ -179,7 +316,10 @@ def evidence_tab(backend: AppBackend, locale: str) -> None:
                               else tr(locale, "search_question"),
                               key=f"tool_value_{names[label]}_{st.session_state.get('upload_epoch', 0)}")
         limit = st.number_input(tr(locale, "max_chunks"), 1, 20, 5) if names[label] == "search_medical_knowledge" else 5
-        lookup = st.form_submit_button(tr(locale, "lookup"))
+        lookup = st.form_submit_button(
+            tr(locale, "lookup"),
+            disabled=st.session_state.get("active_generation") is not None,
+        )
     if lookup:
         try:
             hits, message = run_tool(backend, names[label], value, limit)
@@ -195,6 +335,7 @@ def evidence_tab(backend: AppBackend, locale: str) -> None:
 
 
 def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
+    generation_active = st.session_state.get("active_generation") is not None
     st.caption(tr(locale, "pdf_caption"))
     st.caption(tr(locale, "pdf_offline") if demo else tr(locale, "pdf_live"))
     use_sample = False
@@ -216,10 +357,12 @@ def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
     if upload_too_large:
         st.error(tr(locale, "error_PDF_TOO_LARGE"))
     if demo and uploaded is None:
-        use_sample = st.button(tr(locale, "use_sample"))
+        use_sample = st.button(
+            tr(locale, "use_sample"), disabled=generation_active
+        )
     generate = st.button(
         tr(locale, "generate_summary"),
-        disabled=uploaded is None or upload_too_large,
+        disabled=uploaded is None or upload_too_large or generation_active,
     )
     if generate or use_sample:
         with st.spinner(tr(locale, "query_spinner")):
@@ -277,6 +420,10 @@ def main() -> None:
 
     ensure_conversations(st.session_state, tr(locale, "new_chat"))
     render_chat_sidebar(locale)
+
+    # Keep Stop visible near the top of the app while an answer is running.
+    if st.session_state.get("active_generation") is not None:
+        render_active_generation(locale)
 
     backend = st.session_state["backend"]
     questions, documents, evidence = st.tabs([

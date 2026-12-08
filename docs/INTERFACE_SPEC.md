@@ -151,6 +151,9 @@ V2 分工表指定冯梁维护模型客户端和 RAG，学长维护应用和 PDF
 - 默认建议：temperature=0.1，max_tokens=1024，timeout_s=60；模型能力不支持某参数时应记录并采取兼容处理。
 - 输出：`GenerationResult`，`text` 是未经业务解析的模型输出，`model` 为实际模型 ID。失败时 text 为空并返回结构化 error。
 - 不在日志、错误消息或源代码中暴露密钥或上传文档全文。
+- 可选扩展：`generate_stream(messages, config, cancellation_token=None, on_delta=None)` 仅用于支持流式输出的问答请求。它返回同样的完整 `GenerationResult`；`generate()` 保持原样，PDF 摘要继续使用非流式调用。
+- `on_delta` 只用于报告收到模型片段；界面不得把尚未完成引用校验的部分医学回答当作最终答案展示。
+- `cancellation_token` 取消时关闭活动 HTTP 响应。客户端会尽快停止等待并断开流；模型服务是否立即终止服务器端计算取决于服务商对断开连接的处理。
 
 ### 4.2 `search_medical_knowledge(query, top_k=5)` — 冯梁
 
@@ -173,11 +176,17 @@ def search_medical_knowledge(query: str, top_k: int = 5) -> RetrievalResult: ...
 class RAGService:
     def __init__(self, model_client: ModelClient, index_dir: str): ...
     def search_medical_knowledge(self, query: str, top_k: int = 5) -> RetrievalResult: ...
-    def answer_question(self, query: str) -> AnswerResult: ...
+    def answer_question(
+        self,
+        query: str,
+        response_language: str | None = None,
+        cancellation_token: CancellationToken | None = None,
+        on_delta=None,
+    ) -> AnswerResult: ...
     def get_source_evidence(self, source_id: str) -> Evidence | None: ...
 ```
 
-职责：校验请求 → 安全/范围检查 → 检索 → 判断证据是否充分 → 构造 Prompt → 调用共享 `model_client.generate()` → 校验返回引用 → 生成 `AnswerResult`。
+职责：校验请求 → 安全/范围检查 → 检索 → 判断证据是否充分 → 构造 Prompt → 问答请求优先调用可选的 `model_client.generate_stream()` → 校验完整返回引用 → 生成 `AnswerResult`。未提供流式接口的测试模型仍可使用原 `generate()`。
 
 - Prompt 中使用明确的证据 ID，要求模型输出 JSON：`{"answer":"...","citations":["doc001-p005-c002"],"insufficient_evidence":false}`。
 - 代码解析模型 JSON；格式错误可最多重试一次，仍失败则返回 `MODEL_OUTPUT_INVALID`。不将未校验文本作为成功回答。
@@ -185,6 +194,8 @@ class RAGService:
 - 证据不足时给出明确说明，不用模型内部知识补写未证实的医学结论；`citations` 为空。仅分数高不代表证据充分。
 - `out_of_scope` 用于超出项目范围或请求诊断/处方等；`urgent` 用于可能的紧急医疗情况，提示及时寻求当地紧急医疗服务。双方共定安全规则，不能完全依赖 Agent。
 - 初版单轮问答；不需要持久化聊天历史。用户界面可以展示本次会话，但不擅自改变问答接口。
+- Stop 控件仅对知识问答的活动生成任务启用；取消后返回 `GENERATION_CANCELLED`，不把未完成或未校验的模型文本写入聊天记录。
+- BGE-M3 查询编码器在同一 Python 进程内共享并在后台预热，避免每个浏览器会话重复加载大型模型；共享 CPU 编码调用串行保护。首次模型加载仍会占用资源，后台预热不能保证每次首次提问都零等待。
 
 返回格式示例（Mock，不是真实医学证据）：
 
@@ -273,6 +284,7 @@ Streamlit → 后端 → DocumentService → PDF 解析/摘要 Prompt → ModelC
 | INDEX_UNAVAILABLE | 索引不存在或不可读取 | 提示知识库未就绪 |
 | MODEL_UNAVAILABLE | 服务连接或配置错误 | 提示模型服务不可用 |
 | MODEL_TIMEOUT | 请求超时 | 提示重试 |
+| GENERATION_CANCELLED | 用户主动停止问答生成 | 显示“已停止生成”，不显示未完成的模型文本 |
 | MODEL_RATE_LIMIT | 配额或限流 | 提示稍后重试 |
 | MODEL_OUTPUT_INVALID | 模型格式错误或引用不合法 | 不发布未验证回答 |
 | PDF_INVALID | 非 PDF、损坏或加密文件 | 提示更换文件 |

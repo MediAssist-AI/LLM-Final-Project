@@ -5,6 +5,7 @@ A configured min_score is a query-level gate; accepted queries retain full Top-K
 """
 from pathlib import Path
 from time import perf_counter
+from threading import Lock
 import json
 import math
 
@@ -14,6 +15,24 @@ ROOT = Path(__file__).resolve().parents[1]
 MODEL_NAME = "BAAI/bge-m3"
 DIMENSION = 1024
 MAX_LENGTH = 512
+
+# Streamlit creates one RAG service per browser session. Share the heavyweight
+# embedding model within the Python process instead of loading a copy per user.
+_MODEL_LOCK = Lock()
+_ENCODE_LOCK = Lock()
+_SHARED_EMBEDDING_MODEL = None
+
+
+def _get_shared_embedding_model():
+    global _SHARED_EMBEDDING_MODEL
+    if _SHARED_EMBEDDING_MODEL is None:
+        with _MODEL_LOCK:
+            if _SHARED_EMBEDDING_MODEL is None:
+                from FlagEmbedding import BGEM3FlagModel
+                _SHARED_EMBEDDING_MODEL = BGEM3FlagModel(
+                    MODEL_NAME, use_fp16=False, devices=["cpu"]
+                )
+    return _SHARED_EMBEDDING_MODEL
 
 
 class IndexUnavailableError(RuntimeError):
@@ -47,10 +66,17 @@ class MedicalRetriever:
         self._records = None
         self._by_id = None
         self._model = None
+        self._index_lock = Lock()
 
     def _load_index(self):
         if self._index is not None:
             return
+        with self._index_lock:
+            if self._index is not None:
+                return
+            self._load_index_locked()
+
+    def _load_index_locked(self):
         try:
             import faiss
             with (self.index_dir / "pilot_metadata.jsonl").open(encoding="utf-8") as f:
@@ -78,14 +104,20 @@ class MedicalRetriever:
         except Exception as exc:
             raise IndexUnavailableError("Pilot knowledge index is unavailable or invalid.") from exc
 
+    def warmup(self):
+        """Load this session's small FAISS index and the process-wide encoder."""
+        self._load_index()
+        self._model = _get_shared_embedding_model()
+
     def _encode_query(self, query):
         if self._model is None:
-            from FlagEmbedding import BGEM3FlagModel
-            self._model = BGEM3FlagModel(MODEL_NAME, use_fp16=False, devices=["cpu"])
-        result = self._model.encode(
-            [query], batch_size=1, max_length=MAX_LENGTH,
-            return_dense=True, return_sparse=False, return_colbert_vecs=False,
-        )
+            self._model = _get_shared_embedding_model()
+        # The shared CPU encoder is protected because sessions may query together.
+        with _ENCODE_LOCK:
+            result = self._model.encode(
+                [query], batch_size=1, max_length=MAX_LENGTH,
+                return_dense=True, return_sparse=False, return_colbert_vecs=False,
+            )
         vec = np.asarray(result["dense_vecs"], dtype=np.float32)
         if vec.shape != (1, DIMENSION) or not np.isfinite(vec).all():
             raise ValueError("Invalid query embedding")

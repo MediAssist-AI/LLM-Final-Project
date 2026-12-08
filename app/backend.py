@@ -4,9 +4,12 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
-from typing import BinaryIO, Protocol
+from threading import Thread
+from typing import BinaryIO, Callable, Protocol
 
 from dotenv import load_dotenv
+
+from shared.cancellation import CancellationToken
 
 from app.demo import DemoDocumentModel
 from app.mock_rag import MockRAGService
@@ -17,7 +20,13 @@ from shared.contracts import AnswerResult, ErrorInfo, Evidence, RetrievalResult,
 
 
 class RAG(Protocol):
-    def answer_question(self, query: str, response_language: str | None = None) -> AnswerResult: ...
+    def answer_question(
+        self,
+        query: str,
+        response_language: str | None = None,
+        cancellation_token: CancellationToken | None = None,
+        on_delta: Callable[[str], None] | None = None,
+    ) -> AnswerResult: ...
     def search_medical_knowledge(self, query: str, top_k: int = 5) -> RetrievalResult: ...
     def get_source_evidence(self, source_id: str) -> Evidence | None: ...
 
@@ -27,6 +36,7 @@ _MESSAGES = {
     "INDEX_UNAVAILABLE": "医学知识库尚未就绪，请检查 RAG 服务与索引。",
     "MODEL_TIMEOUT": "模型响应超时，请稍后重试。",
     "MODEL_OUTPUT_INVALID": "回答的引用无法与本次证据对应，请重试。",
+    "GENERATION_CANCELLED": "已停止生成。",
     "INTERNAL_ERROR": "处理失败，请稍后重试。",
 }
 
@@ -72,12 +82,23 @@ class AppBackend:
             raise BackendError("INDEX_UNAVAILABLE")
         return self.rag
 
-    def answer_question(self, query: str, response_language: str | None = None) -> AnswerResult:
+    def answer_question(
+        self,
+        query: str,
+        response_language: str | None = None,
+        cancellation_token: CancellationToken | None = None,
+        on_delta: Callable[[str], None] | None = None,
+    ) -> AnswerResult:
         start = perf_counter()
         try:
             if not isinstance(query, str) or not query.strip():
                 raise BackendError("INVALID_INPUT")
-            result = self._knowledge_base().answer_question(query.strip(), response_language=response_language)
+            result = self._knowledge_base().answer_question(
+                query.strip(),
+                response_language=response_language,
+                cancellation_token=cancellation_token,
+                on_delta=on_delta,
+            )
             cited_evidence(result)
             return result
         except BackendError as exc:
@@ -170,6 +191,17 @@ class AppBackend:
         }
 
 
+def _warmup_rag(rag: RAG) -> None:
+    try:
+        warmup = getattr(rag, "warmup", None)
+        if callable(warmup):
+            warmup()
+    except Exception:
+        # A failed background warmup must not prevent the app from opening.
+        # The normal request path will return the existing controlled error.
+        pass
+
+
 def build_backend(mock_rag: bool = False) -> AppBackend:
     load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
     client = DemoDocumentModel() if mock_rag else QwenClient.from_env()
@@ -184,4 +216,11 @@ def build_backend(mock_rag: bool = False) -> AppBackend:
     except (ImportError, OSError, RuntimeError):
         # FAISS can raise RuntimeError while opening an index. Keep PDF processing available.
         rag = None
+    if rag is not None:
+        Thread(
+            target=_warmup_rag,
+            args=(rag,),
+            name="mediassist-rag-warmup",
+            daemon=True,
+        ).start()
     return AppBackend(rag, documents, documents_v2)
