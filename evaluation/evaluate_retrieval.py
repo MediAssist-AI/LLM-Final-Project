@@ -8,6 +8,7 @@ This evaluates retrieval only. It does not call Qwen or judge generated answers.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -24,6 +25,8 @@ def load_dataset(path: Path) -> dict:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not isinstance(payload.get("cases"), list):
         raise ValueError("Dataset must be a JSON object containing a cases list.")
+    if not payload["cases"]:
+        raise ValueError("Dataset contains no test cases.")
 
     seen = set()
     for case in payload["cases"]:
@@ -81,6 +84,14 @@ def validate_relevant_ids(cases: list[dict], index_dir: Path) -> None:
         )
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Evaluate MediAssist's BGE-M3/FAISS pilot retrieval quality."
@@ -129,6 +140,16 @@ def main() -> int:
             min_score = DEFAULT_MIN_SCORE
 
         retriever = MedicalRetriever(index_dir=args.index_dir, min_score=min_score)
+
+        # Load FAISS and BGE-M3 once before timing the benchmark queries.
+        # The warm-up is reported separately and is not included in latency metrics.
+        warmup_case = dataset["cases"][0]
+        warmup_result = retriever.search_medical_knowledge(warmup_case["query"], top_k=1)
+        if warmup_result["status"] == "error":
+            code = (warmup_result.get("error") or {}).get("code", "UNKNOWN")
+            raise RuntimeError(f"Retrieval warm-up failed ({code}).")
+        warmup_latency_ms = warmup_result.get("latency_ms")
+
         rows = []
         for case in dataset["cases"]:
             result = retriever.search_medical_knowledge(case["query"], top_k=args.top_k)
@@ -151,6 +172,13 @@ def main() -> int:
                 "model": "BAAI/bge-m3",
                 "vector_store": "FAISS",
                 "qwen_calls": 0,
+                "warmup_query_id": warmup_case["id"],
+                "warmup_latency_ms": warmup_latency_ms,
+                "measured_latency_excludes_warmup": True,
+                "index_sha256": {
+                    "pilot_metadata.jsonl": sha256_file(args.index_dir / "pilot_metadata.jsonl"),
+                    "pilot_faiss.index": sha256_file(args.index_dir / "pilot_faiss.index"),
+                },
             },
             "summary": summary,
             "cases": rows,
