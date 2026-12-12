@@ -5,6 +5,13 @@ from urllib.parse import urlsplit
 import streamlit as st
 
 from app.backend import AppBackend, BackendError, build_backend, cited_evidence
+from app.conversations import (
+    append_turn,
+    create_conversation,
+    delete_conversation,
+    ensure_conversations,
+    rename_conversation,
+)
 from app.demo import sample_pdf
 from app.mock_rag import DEMO_QUESTION
 from app.tools import run_tool
@@ -47,18 +54,102 @@ def show_answer(result: AnswerResult, locale: str) -> None:
                 show_source(source, locale)
 
 
+def render_chat_sidebar(locale: str) -> None:
+    conversations = ensure_conversations(st.session_state, tr(locale, "new_chat"))
+
+    if st.sidebar.button(tr(locale, "new_chat"), key="new_chat_button", use_container_width=True):
+        create_conversation(st.session_state, tr(locale, "new_chat"))
+        st.rerun()
+
+    st.sidebar.markdown("**" + tr(locale, "chat_history") + "**")
+    st.sidebar.caption(tr(locale, "history_session_note"))
+    st.sidebar.markdown(
+        """
+        <style>
+        [data-testid="stSidebar"] [data-testid="stHorizontalBlock"]:has([data-testid="stPopover"])
+        [data-testid="stPopover"] button[data-testid="stPopoverButton"] {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 120ms ease-in-out;
+        }
+        [data-testid="stSidebar"] [data-testid="stHorizontalBlock"]:has([data-testid="stPopover"]):hover
+        [data-testid="stPopover"] button[data-testid="stPopoverButton"] {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        @media (hover: none) {
+            [data-testid="stSidebar"] [data-testid="stHorizontalBlock"]:has([data-testid="stPopover"])
+            [data-testid="stPopover"] button[data-testid="stPopoverButton"] {
+                opacity: 1;
+                pointer-events: auto;
+            }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    active_id = st.session_state["active_conversation_id"]
+    for conversation_id, conversation in list(conversations.items()):
+        title = conversation.get("title") or tr(locale, "new_chat")
+        if len(title) > 34:
+            title = title[:33] + "…"
+        select_col, actions_col = st.sidebar.columns([0.84, 0.16], gap="small")
+        if select_col.button(
+            title,
+            key=f"open_chat_{conversation_id}",
+            type="primary" if conversation_id == active_id else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state["active_conversation_id"] = conversation_id
+            st.rerun()
+
+        with actions_col.popover(
+            "⋯",
+            help=tr(locale, "chat_actions"),
+            use_container_width=True,
+        ):
+            title_input = st.text_input(
+                tr(locale, "chat_title"),
+                value=conversation.get("title") or tr(locale, "new_chat"),
+                max_chars=36,
+                key=f"rename_input_{conversation_id}",
+            )
+            if st.button(
+                tr(locale, "rename_chat"),
+                key=f"rename_chat_{conversation_id}",
+                use_container_width=True,
+            ):
+                if rename_conversation(st.session_state, conversation_id, title_input):
+                    st.rerun()
+                st.warning(tr(locale, "rename_empty"))
+            if st.button(
+                tr(locale, "delete_chat"),
+                key=f"delete_chat_{conversation_id}",
+                type="primary",
+                use_container_width=True,
+            ):
+                delete_conversation(
+                    st.session_state, conversation_id, tr(locale, "new_chat")
+                )
+                st.rerun()
+
+
 def question_tab(backend: AppBackend, demo: bool, locale: str) -> None:
     if demo:
         st.caption(tr(locale, "demo_caption"))
     elif backend.rag is None:
         st.info(tr(locale, "index_unavailable"))
 
-    history = st.session_state.setdefault("turns", [])
-    for question, result in history:
+    conversation_id = st.session_state["active_conversation_id"]
+    conversation = st.session_state["conversations"][conversation_id]
+
+    for turn in conversation["turns"]:
         with st.chat_message("user"):
-            st.text(question)
+            st.text(turn["question"])
         with st.chat_message("assistant"):
-            show_answer(result, locale)
+            show_answer(turn["result"], locale)
+
     example = demo and st.button(tr(locale, "run_example"))
     typed = st.chat_input(tr(locale, "ask_placeholder"))
     query = DEMO_QUESTION if example else typed
@@ -69,7 +160,14 @@ def question_tab(backend: AppBackend, demo: bool, locale: str) -> None:
             with st.spinner(tr(locale, "query_spinner")):
                 result = backend.answer_question(query, response_language=locale)
             show_answer(result, locale)
-        history.append((query, result))
+        append_turn(
+            st.session_state,
+            conversation_id,
+            query,
+            result,
+            tr(locale, "new_chat"),
+        )
+        st.rerun()
 
 
 def evidence_tab(backend: AppBackend, locale: str) -> None:
@@ -133,7 +231,6 @@ def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
             st.session_state["summary_result"] = summary_result
             st.session_state["summary_metrics"] = summary_metrics
         if not use_sample:
-            # Drop the large UploadedFile widget value after processing.
             st.session_state["upload_epoch"] = st.session_state.get("upload_epoch", 0) + 1
             st.rerun()
     result = st.session_state.get("summary_result")
@@ -168,20 +265,19 @@ def main() -> None:
                     unsafe_allow_html=True)
     st.title(tr(locale, "title"))
     st.caption(tr(locale, "subtitle"))
-    demo = st.sidebar.toggle(tr(locale, "offline_demo"),
-                             value=st.query_params.get("demo") == "1")
+
+    # Developer-only offline fixture: open the app with ?demo=1.
+    # It is intentionally not exposed as a user-facing sidebar toggle.
+    demo = st.query_params.get("demo") == "1"
     if "backend" not in st.session_state or st.session_state.get("demo") != demo:
         st.session_state["backend"] = build_backend(mock_rag=demo)
         st.session_state["demo"] = demo
-        st.session_state.pop("turns", None)
         st.session_state.pop("summary_result", None)
         st.session_state.pop("summary_metrics", None)
-    if st.sidebar.button(tr(locale, "clear_session")):
-        st.session_state.pop("turns", None)
-        st.session_state.pop("summary_result", None)
-        st.session_state.pop("summary_metrics", None)
-        st.session_state["upload_epoch"] = st.session_state.get("upload_epoch", 0) + 1
-        st.rerun()
+
+    ensure_conversations(st.session_state, tr(locale, "new_chat"))
+    render_chat_sidebar(locale)
+
     backend = st.session_state["backend"]
     questions, documents, evidence = st.tabs([
         tr(locale, "tab_qa"), tr(locale, "tab_pdf"), tr(locale, "tab_evidence")

@@ -226,3 +226,96 @@ def translate(locale: str, key: str, **values: object) -> str:
 
 def error_message(locale: str, code: str) -> str:
     return translate(locale, f"error_{code}",) if f"error_{code}" in TRANSLATIONS.get(locale, {}) else translate(locale, "generic_error")
+
+
+# Chat sidebar labels. These histories are intentionally session-scoped until
+# the application has authentication and per-user persistent storage.
+_CHAT_TRANSLATIONS = {
+    "en": {
+        "new_chat": "New chat",
+        "chat_history": "Chat history",
+        "delete_chat": "Delete",
+        "chat_actions": "Chat actions",
+        "chat_title": "Chat name",
+        "rename_chat": "Rename",
+        "save_rename": "Save",
+        "rename_empty": "Please enter a chat name.",
+        "history_session_note": "History is kept only for this browser session.",
+        "index_unavailable": "The medical knowledge base is not ready. Please check that the RAG service and index are installed.",
+    },
+    "zh-CN": {
+        "new_chat": "新建对话",
+        "chat_history": "历史对话",
+        "delete_chat": "删除",
+        "chat_actions": "对话操作",
+        "chat_title": "对话名称",
+        "rename_chat": "重命名",
+        "save_rename": "保存",
+        "rename_empty": "请输入对话名称。",
+        "history_session_note": "对话记录仅保留在当前浏览器会话中。",
+        "index_unavailable": "医学知识库尚未就绪，请检查 RAG 服务和索引是否已安装。",
+    },
+    "zh-HK": {
+        "new_chat": "新增對話",
+        "chat_history": "對話記錄",
+        "delete_chat": "刪除",
+        "chat_actions": "對話操作",
+        "chat_title": "對話名稱",
+        "rename_chat": "重新命名",
+        "save_rename": "儲存",
+        "rename_empty": "請輸入對話名稱。",
+        "history_session_note": "對話記錄只會保留在目前瀏覽器工作階段。",
+        "index_unavailable": "醫學知識庫尚未就緒，請檢查 RAG 服務及索引是否已安裝。",
+    },
+    "es": {
+        "new_chat": "Nuevo chat",
+        "chat_history": "Historial de chats",
+        "delete_chat": "Eliminar",
+        "chat_actions": "Acciones del chat",
+        "chat_title": "Nombre del chat",
+        "rename_chat": "Renombrar",
+        "save_rename": "Guardar",
+        "rename_empty": "Introduzca un nombre para el chat.",
+        "history_session_note": "El historial se conserva solo durante esta sesión del navegador.",
+        "index_unavailable": "La base de conocimientos médicos no está lista. Compruebe que el servicio RAG y el índice estén instalados.",
+    },
+    "fr": {
+        "new_chat": "Nouvelle conversation",
+        "chat_history": "Historique des conversations",
+        "delete_chat": "Supprimer",
+        "chat_actions": "Actions de la conversation",
+        "chat_title": "Nom de la conversation",
+        "rename_chat": "Renommer",
+        "save_rename": "Enregistrer",
+        "rename_empty": "Veuillez saisir un nom de conversation.",
+        "history_session_note": "L’historique est conservé uniquement pendant cette session du navigateur.",
+        "index_unavailable": "La base de connaissances médicales n’est pas prête. Vérifiez que le service RAG et l’index sont installés.",
+    },
+    "ar": {
+        "new_chat": "محادثة جديدة",
+        "chat_history": "سجل المحادثات",
+        "delete_chat": "حذف",
+        "chat_actions": "إجراءات المحادثة",
+        "chat_title": "اسم المحادثة",
+        "rename_chat": "إعادة تسمية",
+        "save_rename": "حفظ",
+        "rename_empty": "يرجى إدخال اسم للمحادثة.",
+        "history_session_note": "يُحتفظ بسجل المحادثات خلال جلسة المتصفح الحالية فقط.",
+        "index_unavailable": "قاعدة المعرفة الطبية غير جاهزة. تحقق من تثبيت خدمة RAG والفهرس.",
+    },
+    "ru": {
+        "new_chat": "Новый чат",
+        "chat_history": "История чатов",
+        "delete_chat": "Удалить",
+        "chat_actions": "Действия с чатом",
+        "chat_title": "Название чата",
+        "rename_chat": "Переименовать",
+        "save_rename": "Сохранить",
+        "rename_empty": "Введите название чата.",
+        "history_session_note": "История хранится только в текущем сеансе браузера.",
+        "index_unavailable": "Медицинская база знаний не готова. Проверьте установку службы RAG и индекса.",
+    },
+}
+
+for _locale, _labels in _CHAT_TRANSLATIONS.items():
+    TRANSLATIONS[_locale].update(_labels)
