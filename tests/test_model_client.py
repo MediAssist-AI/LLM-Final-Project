@@ -6,6 +6,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
 from app.model_client import QwenClient
+from shared.cancellation import CancellationToken
 
 
 class ModelClientTests(unittest.TestCase):
@@ -67,6 +68,78 @@ class ModelClientTests(unittest.TestCase):
             io.BytesIO(b"synthetic document text"),
         )
         self.assert_failure(self.client.generate(self.messages), "MODEL_RATE_LIMIT", True)
+
+
+    def test_generate_stream_reads_sse_and_emits_deltas(self):
+        pieces = ['{"answer":', '"A supported answer."}']
+        events = [
+            {"model": "served-id", "choices": [{"delta": {"content": piece}}]}
+            for piece in pieces
+        ]
+        body = "".join(
+            "data: " + json.dumps(event) + "\n\n" for event in events
+        ) + "data: [DONE]\n\n"
+        self.urlopen.return_value = io.BytesIO(body.encode("utf-8"))
+        deltas = []
+
+        result = self.client.generate_stream(
+            self.messages,
+            {"temperature": 0.1, "max_tokens": 64, "timeout_s": 5},
+            on_delta=deltas.append,
+        )
+
+        request = self.urlopen.call_args.args[0]
+        self.assertTrue(json.loads(request.data)["stream"])
+        self.assertEqual(deltas, pieces)
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["text"], "".join(pieces))
+        self.assertEqual(result["model"], "served-id")
+
+    def test_generate_stream_closes_response_when_cancelled(self):
+        event = {"choices": [{"delta": {"content": "partial"}}]}
+        body = "data: " + json.dumps(event) + "\n\n" + "data: [DONE]\n\n"
+        response = io.BytesIO(body.encode("utf-8"))
+        self.urlopen.return_value = response
+        token = CancellationToken()
+
+        def stop_after_first_piece(piece):
+            token.cancel()
+
+        result = self.client.generate_stream(
+            self.messages,
+            cancellation_token=token,
+            on_delta=stop_after_first_piece,
+        )
+
+        self.assert_failure(result, "GENERATION_CANCELLED", False)
+        self.assertTrue(response.closed)
+        self.assertTrue(token.is_cancelled)
+
+    def test_generate_stream_cancelled_before_request_does_not_connect(self):
+        token = CancellationToken()
+        token.cancel()
+        result = self.client.generate_stream(
+            self.messages, cancellation_token=token
+        )
+        self.assert_failure(result, "GENERATION_CANCELLED", False)
+        self.urlopen.assert_not_called()
+
+    def test_generate_stream_accepts_non_streaming_gateway_fallback(self):
+        text = '{"answer":"complete"}'
+        self.urlopen.return_value = io.BytesIO(json.dumps({
+            "model": "served-id",
+            "choices": [{"message": {"content": text}}],
+        }).encode("utf-8"))
+        deltas = []
+
+        result = self.client.generate_stream(
+            self.messages, on_delta=deltas.append
+        )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["text"], text)
+        self.assertEqual(deltas, [text])
+        self.assertEqual(result["model"], "served-id")
 
     def test_missing_content_and_malformed_json(self):
         for document in (b'{"choices": []}', b'synthetic document text'):

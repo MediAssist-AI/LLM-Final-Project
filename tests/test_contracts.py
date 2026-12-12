@@ -3,6 +3,7 @@ from unittest.mock import Mock
 
 from app.backend import AppBackend, BackendError, cited_evidence
 from app.mock_rag import DEMO_QUESTION, MockRAGService
+from shared.cancellation import CancellationToken
 
 
 class AppContractsTests(unittest.TestCase):
@@ -34,6 +35,28 @@ class AppContractsTests(unittest.TestCase):
         with self.assertRaises(BackendError) as failure:
             self.backend.get_source_evidence("demo-p001-c001")
         self.assertEqual(failure.exception.code, "INDEX_UNAVAILABLE")
+
+    def test_answer_question_forwards_cancellation_and_stream_updates(self):
+        token = CancellationToken()
+        updates = []
+        result = self.backend.answer_question(
+            DEMO_QUESTION,
+            cancellation_token=token,
+            on_delta=updates.append,
+        )
+        self.assertEqual(result["status"], "ok")
+        self.assertTrue(updates)
+        self.assertTrue(updates[0].startswith("【虚构联调数据】"))
+
+    def test_pre_cancelled_answer_returns_generation_cancelled(self):
+        token = CancellationToken()
+        token.cancel()
+        result = self.backend.answer_question(
+            DEMO_QUESTION,
+            cancellation_token=token,
+        )
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["error"]["code"], "GENERATION_CANCELLED")
 
     def test_invalid_requests_do_not_reach_rag(self):
         self.backend.rag = Mock()

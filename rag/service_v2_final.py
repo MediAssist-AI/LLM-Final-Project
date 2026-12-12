@@ -6,10 +6,15 @@ Smoke tests use mock components; no real Qwen call is made.
 """
 from pathlib import Path
 from time import perf_counter
+import logging
 import json
 import math
 import os
 import re
+
+from shared.cancellation import CancellationToken
+
+logger = logging.getLogger(__name__)
 
 if __package__:
     from .retrieval_v2 import MedicalRetriever, IndexUnavailableError
@@ -117,20 +122,46 @@ class RAGService:
             raise ValueError('RAG_MIN_SCORE must be finite and in [-1, 1]')
         self.retriever = MedicalRetriever(index_dir=index_dir, min_score=threshold)
 
+    def warmup(self):
+        """Preload the index and embedding model before the first user question."""
+        self.retriever.warmup()
+
     def search_medical_knowledge(self, query: str, top_k: int = 5) -> dict:
         return self.retriever.search_medical_knowledge(query, top_k)
 
     def get_source_evidence(self, source_id: str) -> dict | None:
         return self.retriever.get_source_evidence(source_id)
 
-    def answer_question(self, query: str, response_language: str | None = None) -> dict:
+    def answer_question(
+        self,
+        query: str,
+        response_language: str | None = None,
+        cancellation_token: CancellationToken | None = None,
+        on_delta=None,
+    ) -> dict:
         started = perf_counter()
         q = query.strip() if isinstance(query, str) else ''
 
+        timing = {'retrieval_ms': None, 'generation_ms': 0.0}
+
         def finish(status, answer='', evidence=None, citations=None, error=None):
+            total_ms = (perf_counter() - started) * 1000
+            if timing['retrieval_ms'] is not None:
+                logger.info(
+                    "RAG Q&A timing retrieval_ms=%.1f generation_ms=%.1f total_ms=%.1f",
+                    timing['retrieval_ms'], timing['generation_ms'], total_ms,
+                )
             return {'status': status, 'answer': answer, 'evidence': evidence or [],
                     'citations': citations or [], 'insufficient_evidence': status == 'insufficient_evidence',
-                    'latency_ms': (perf_counter() - started) * 1000, 'error': error}
+                    'latency_ms': total_ms, 'error': error}
+
+        def was_cancelled():
+            return cancellation_token is not None and cancellation_token.is_cancelled
+
+        def cancelled_result():
+            return finish('error', error=_error(
+                'GENERATION_CANCELLED', 'Generation was stopped.', False
+            ))
 
         def abstain():
             # Use controlled text, not untrusted model prose on refusal.
@@ -140,6 +171,8 @@ class RAGService:
 
         if not q or len(q) > 4000:
             return finish('error', error=_error('INVALID_INPUT', 'Enter a non-empty question of at most 4000 characters.'))
+        if was_cancelled():
+            return cancelled_result()
         if URGENT.search(q):
             return finish('urgent', _message(q,
                 '这可能涉及紧急医疗情况。如果症状正在发生，请立即联系当地急救服务或前往急诊。',
@@ -149,7 +182,11 @@ class RAGService:
                 '本助手仅提供糖尿病健康教育，不提供个体化诊断、处方或治疗方案，也不回答无关问题。',
                 'This assistant provides diabetes education only, not individual diagnosis, prescriptions, treatment plans, or unrelated advice.', response_language))
         try:
+            retrieval_started = perf_counter()
             retrieved = self.search_medical_knowledge(q, TOP_K)
+            timing['retrieval_ms'] = (perf_counter() - retrieval_started) * 1000
+            if was_cancelled():
+                return cancelled_result()
             if retrieved['status'] == 'error':
                 return finish('error', error=retrieved['error'])
             if retrieved['status'] == 'insufficient_evidence' or not retrieved['evidence']:
@@ -161,13 +198,35 @@ class RAGService:
         except Exception:
             return finish('error', error=_error('INTERNAL_ERROR', 'Could not prepare medical evidence.'))
         for attempt in range(2):
+            if was_cancelled():
+                return cancelled_result()
             current = messages if attempt == 0 else [
                 {**messages[0], 'content': messages[0]['content'] + '\nYour previous output failed validation. Return only the required JSON with valid inline citations.'},
                 *messages[1:]]
             try:
-                result = self.model_client.generate(current, config={'temperature': 0.1, 'max_tokens': 1024, 'timeout_s': 60.0})
+                generation_started = perf_counter()
+                stream_generator = getattr(self.model_client, 'generate_stream', None)
+                if callable(stream_generator) and (cancellation_token is not None or on_delta is not None):
+                    result = stream_generator(
+                        current,
+                        config={'temperature': 0.1, 'max_tokens': 1024, 'timeout_s': 60.0},
+                        cancellation_token=cancellation_token,
+                        on_delta=on_delta,
+                    )
+                else:
+                    result = self.model_client.generate(
+                        current,
+                        config={'temperature': 0.1, 'max_tokens': 1024, 'timeout_s': 60.0},
+                    )
+                timing['generation_ms'] += (perf_counter() - generation_started) * 1000
             except Exception:
+                timing['generation_ms'] += (perf_counter() - generation_started) * 1000
+                if was_cancelled():
+                    return cancelled_result()
                 return finish('error', error=_error('MODEL_UNAVAILABLE', 'Model request failed.', True))
+
+            if was_cancelled():
+                return cancelled_result()
             if not isinstance(result, dict):
                 continue
             if result.get('status') == 'error':
