@@ -2,7 +2,7 @@
 
 ## 启动交互应用
 
-从仓库根目录在 Python 3.11 环境运行：
+从仓库根目录在 Python 3.10 环境运行（已在 Python 3.10.21 CPU 环境验证）：
 
 ```sh
 python -m pip install -r requirements.txt
@@ -28,7 +28,7 @@ python -m streamlit run app/frontend.py
 
 ## 托管 Streamlit
 
-使用 Streamlit Community Cloud 时选择包含这些改动的仓库分支，入口填 `app/frontend.py`，Python 选 3.11，安装根目录的 `requirements.txt`。把部署方提供的模型配置放在平台 Secrets（顶层的 `QWEN_BASE_URL`、`QWEN_MODEL` 和按需的 `QWEN_API_KEY`）。自托管运行 `python -m streamlit run app/frontend.py --server.address 0.0.0.0 --server.port 8501`，由平台提供 HTTPS 和 WebSocket 转发。部署后检验 `/_stcore/health` 及上述用户流程。隐藏离线演示可通过 `?demo=1` 访问；普通用户界面不显示离线演示切换开关。真实问答需要有效的 Qwen 配置、RAG 依赖和可用索引。
+使用 Streamlit Community Cloud 时选择包含这些改动的仓库分支，入口填 `app/frontend.py`，Python 选 3.10，安装根目录的 `requirements.txt`。该依赖文件包含应用、PDF 处理和 CPU 版 RAG 的直接运行依赖（FlagEmbedding、faiss-cpu、NumPy）；首次运行 BGE-M3 时仍需下载模型权重。把部署方提供的模型配置放在平台 Secrets（顶层的 `QWEN_BASE_URL`、`QWEN_MODEL` 和按需的 `QWEN_API_KEY`）。自托管运行 `python -m streamlit run app/frontend.py --server.address 0.0.0.0 --server.port 8501`，由平台提供 HTTPS 和 WebSocket 转发。部署后检验 `/_stcore/health` 及上述用户流程。隐藏离线演示可通过 `?demo=1` 访问；普通用户界面不显示离线演示切换开关。真实问答需要有效的 Qwen 配置和可用索引。索引文件位于 `data/index/`；请确保部署时这两个文件（`pilot_faiss.index`、`pilot_metadata.jsonl`）可用。
 
 ## GitHub Pages、入口和二维码
 
