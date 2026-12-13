@@ -82,6 +82,35 @@ def _error(code, message, retryable=False):
     return {'code': code, 'message': message, 'retryable': retryable}
 
 
+_CITATION = r'\[[^\[\]\r\n]+\]'
+_CITATION_GROUP = re.compile(rf'{_CITATION}(?:[ \t]*(?:[,，、][ \t]*)?{_CITATION})*')
+_SEPARATORS = ' \t\r\n.!?;。！？；؟؛…'
+
+
+def _check_citation_placement(answer):
+    """Check that each sentence, line or semicolon clause ends with local IDs.
+
+    This checks placement only. A retrieved source may still be unrelated.
+    Accept both 'Fact [id].' and 'Fact. [id]' without moving any markers.
+    """
+    end = 0
+    for group in _CITATION_GROUP.finditer(answer):
+        span = answer[end:group.start()]
+        if span.rstrip(' \t').endswith(('\r', '\n')):
+            raise ValueError('Citation on a separate line')
+        claim = span.strip(_SEPARATORS)
+        claim = re.sub(r'^(?:\d+[.)、]|[-*•])[ \t]*', '', claim)
+        if not any(ch.isalnum() for ch in claim) or '[' in claim or ']' in claim:
+            raise ValueError('Missing claim or malformed citation')
+        # Ignore common abbreviations and decimal points for boundary detection.
+        claim = re.sub(r'\b(?:e\.g|i\.e|U\.S|Dr)\.', 'abbr', claim)
+        if re.search(r'[\r\n!?;。！？；؟؛…•]|(?<!\d)\.|\.(?!\d)', claim):
+            raise ValueError('Uncited sentence or clause')
+        end = group.end()
+    if answer[end:].strip(_SEPARATORS):
+        raise ValueError('Uncited text after the last citation')
+
+
 def _parse_output(raw, evidence):
     if not isinstance(raw, str):
         raise ValueError('Model output is not text')
@@ -94,7 +123,7 @@ def _parse_output(raw, evidence):
     if not isinstance(cites, list) or any(not isinstance(c, str) for c in cites):
         raise ValueError('Invalid citation list')
     allowed = {e['source_id'] for e in evidence}
-    inline = set(re.findall(r'\[([^\[\]\n]+)\]', answer))
+    inline = {marker[1:-1] for marker in re.findall(_CITATION, answer)}
     if len(set(cites)) != len(cites) or not set(cites) <= allowed:
         raise ValueError('Unknown or duplicate citation')
     if insufficient:
@@ -103,13 +132,9 @@ def _parse_output(raw, evidence):
     else:
         if not cites:
             raise ValueError('Supported answer has no citations')
-        if not inline:
-            # Qwen sometimes returns valid source IDs in the JSON citations array
-            # but omits the redundant inline markers. Add the already-validated IDs
-            # deterministically; do not discard source validation or invent citations.
-            answer = answer.rstrip() + ' ' + ' '.join(f'[{sid}]' for sid in cites)
-        elif inline != set(cites):
+        if inline != set(cites):
             raise ValueError('Missing or inconsistent inline citations')
+        _check_citation_placement(answer)
     return answer.strip(), cites, insufficient
 
 
@@ -201,7 +226,9 @@ class RAGService:
             if was_cancelled():
                 return cancelled_result()
             current = messages if attempt == 0 else [
-                {**messages[0], 'content': messages[0]['content'] + '\nYour previous output failed validation. Return only the required JSON with valid inline citations.'},
+                {**messages[0], 'content': messages[0]['content'] +
+                 '\nYour previous output failed validation. Return only the required JSON. '
+                 'Cite each supported sentence immediately. Remove unsupported claims or abstain.'},
                 *messages[1:]]
             try:
                 generation_started = perf_counter()
@@ -291,13 +318,7 @@ def _smoke_test():
     assert svc.get_source_evidence('unknown') is None
     assert svc.search_medical_knowledge('example')['status'] == 'ok'
     print('Three public interfaces and valid citations: PASS')
-    # A valid citations array without inline markers is repaired deterministically.
-    svc = make([citations_array_only])
-    result = svc.answer_question('Example question')
-    assert result['status'] == 'ok' and f"[{source['source_id']}]" in result['answer']
-    assert svc.model_client.calls == 1
-    print('Citation-array fallback and source-ID validation: PASS')
-    for raw in (unknown, missing, 'not JSON'):
+    for raw in (unknown, missing, citations_array_only, 'not JSON'):
         svc = make([raw, valid])
         assert svc.answer_question('Example question')['status'] == 'ok' and svc.model_client.calls == 2
         svc = make([raw, raw])
