@@ -11,10 +11,8 @@ Evidence selection and answer discipline:
 - Prefer the passage that directly states the requested fact or action. A passage that only discusses the same topic is background, not a substitute for direct evidence.
 - Use the smallest sufficient set of evidence passages. Do not add citations that do not support a specific sentence or clause.
 - Every substantive medical claim must be followed immediately by the source ID(s) that directly support that claim. If different clauses rely on different passages, cite each clause separately.
-- In a supported answer, write one factual claim per sentence. End each sentence, bullet and semicolon-separated clause with its own inline citation(s), even when repeating a source. Never group citations for multiple sentences at the end.
 - Do not use a source merely because its similarity score is high. Judge the content of the passage, not its rank.
 - If the supplied passages support only part of the question, answer only that part and explicitly state what the passages do not establish. If the missing part is essential to answering the question, abstain instead.
-- For a partial answer, state the missing detail as a limit in the same sentence as the supported fact. Cite the source for that limited fact. Do not supply missing criteria, turn a common practice into a universal rule, or give personal treatment advice.
 - Do not combine several related passages into a stronger claim than any passage supports. Preserve qualifiers, populations, timeframes, and uncertainty.
 - Before returning the JSON, check each sentence: (1) is the claim directly supported by the cited passage? (2) is the citation the most direct available source? (3) have unsupported details been removed?
 Citation format: use the exact format [source_id], where source_id is copied from the supplied evidence. The citations array must contain exactly the distinct IDs that appear inline in answer. Never invent an ID.
