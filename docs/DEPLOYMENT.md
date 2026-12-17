@@ -1,67 +1,76 @@
-# 应用部署与演示（分工 V2）
+# MediAssist AI 部署与验收
 
-## 启动交互应用
+团队共同开发基线为 `phase3b-3c-integration`。部署和演示变更提交到 `feature/deployment-demo`，通过 PR 对接集成分支。
 
-从仓库根目录在 Python 3.10 环境运行（已在 Python 3.10.21 CPU 环境验证）：
+## 无模型展示
+
+本机及 Streamlit Community Cloud 使用同一入口 `cloud/streamlit_app.py`。问答使用虚构资料，PDF 用 PyMuPDF 提取文本并按物理页摘录。展示无需 Qwen 密钥、BGE-M3 权重或 FAISS。请使用公开或虚构的文本型 PDF，单份最多 25 MiB、30 页。
+
+### 在干净环境启动
+
+从仓库根目录使用 Python 3.11。以下命令适用于 Windows PowerShell。
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r cloud/requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m streamlit run cloud/streamlit_app.py --server.address 127.0.0.1
+```
+
+打开 [本地入口](http://127.0.0.1:8501)。检查 [健康端点](http://127.0.0.1:8501/_stcore/health) 应返回 `ok`。8501 被占用时选择其他端口，并同步修改浏览器地址。Linux/macOS 可用 `python3.11 -m venv .venv` 创建环境，然后在上述命令中改用 `.venv/bin/python`。
+
+在线托管见 [Streamlit Community Cloud 手册](STREAMLIT_CLOUD.md)。现场用 [答辩演示手册](DEMO_RUNBOOK.md) 操作和备用。公开访问以部署后评审能实际打开为准。
+
+### 可重复的浏览器验收
+
+在上述环境安装开发测试依赖。本机已有 Edge 时，直接指定 `--browser-channel msedge`。其他环境可用 `python -m playwright install chromium` 安装 Chromium，并省略浏览器渠道参数。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install playwright==1.66.0
+.\.venv\Scripts\python.exe scripts/smoke_demo.py --browser-channel msedge
+```
+
+脚本启动两个回环测试服务并在结束后关闭它们。覆盖有据/无据问答、引用、证据查询、会话新建/切换/重命名/删除、PDF 样例及上传、错误提示和 Stop。可用 `--artifacts` 指定目录，保存截图与示例 PDF。
+
+Stop 验收通过受控的等待替身进行。应用点击 Stop 后发出取消信号，在后台尝试关闭流式响应，并在等待期间显示停止中。已经取消的任务不会发布答案。真实服务何时结束客户端读取受网络状态和客户端超时影响，服务端是否终止计算由提供方决定。Stop 适用于问答，PDF 摘要不受此按钮控制。
+
+聊天记录属于当前 Streamlit 会话，不写入共享数据库。浏览器刷新导致会话重建后，历史记录可能清空。跨会话保存需要另行设计身份认证和隔离存储。
+
+## 真实服务联调
+
+完整依赖位于根目录 `requirements.txt`，先前 CPU 环境使用 Python 3.10.21。真实服务请使用单独环境，避免和上面的轻量演示依赖混用。安装完整依赖后运行：
 
 ```sh
 python -m pip install -r requirements.txt
 python -m streamlit run app/frontend.py --server.address 127.0.0.1
 ```
 
-普通地址 `http://127.0.0.1:8501` 使用已配置的真实服务。开发人员可额外打开 `http://127.0.0.1:8501/?demo=1` 进入隐藏的离线演示模式；该模式使用虚构问答资料，文档处理仍执行真实 PDF 校验和页面解析，随后按页摘录。离线模式不再作为普通用户的侧栏开关显示。
+普通地址启用已配置的真实服务。开发人员也可打开 [本地预览参数](http://127.0.0.1:8501/?demo=1) 检查旧入口的演示链路。在自托管环境需要反向代理访问时，可改为 `--server.address 0.0.0.0`，由部署平台配置 HTTPS、访问控制和 WebSocket 转发。
 
-侧栏提供 **New chat** 和历史对话列表，每条对话可单独删除。聊天记录保存在当前 Streamlit 浏览器会话的 session state 中，不写入共享数据库；会话结束或刷新导致 Streamlit 会话重建后，记录不会保留。若要跨浏览器会话持久保存，必须先增加用户身份认证和按用户隔离的存储，不能让未登录访客共用聊天记录。
-
-知识问答在后台执行模型请求。生成期间，页面上方右侧会显示 **Stop**；点击后会关闭客户端正在读取的流式 HTTP 响应，并显示停止状态。模型服务是否同时终止服务器端计算取决于服务商对客户端断开的处理。为避免发布未校验的医学内容，流式片段只用于显示生成状态，不会作为答案展示；完整 JSON 和引用通过校验后才会写入聊天记录。回答完成后显示总耗时。BGE-M3 查询编码器在同一 Python 进程内共享，并在后台预热，避免每个浏览器会话重复加载模型；首次预热期间仍可能有等待。PDF 摘要流程保持原样，不受此 Stop 控件影响。
-
-| 操作 | 可以核对的结果 |
+| 资源 | 用途 |
 | --- | --- |
-| 点击示例问题，展开「查看引用原文」 | 来源编号、文件名、第 1 页和引用原文 |
-| 输入示例以外的问题 | 显示证据不足，不生成补充回答 |
-| 提交知识问答并在生成期间点击 **Stop** | 停止当前流式请求，显示“已停止生成”，不保存未完成的模型文本 |
-| 在侧栏点击 **New chat** | 新建一条独立对话，原有对话仍保留在当前会话列表 |
-| 在侧栏选择历史对话 | 显示该对话自己的问答记录 |
-| 点击某条对话旁的删除符号 | 只删除该条对话；删除最后一条时自动创建空白对话 |
-| 在「证据工具」用编号查询或按问题检索 | 查到原文，或显示未找到、非法输入、服务不可用等状态 |
-| 在「PDF 摘要」下载两页示例并上传，或直接使用内置示例 | 显示文件名、按页要点及原文第 1、2 页；更换文件清除上次摘要 |
+| `QWEN_BASE_URL` 和 `QWEN_MODEL` | OpenAI 兼容 API 根地址和模型 ID |
+| `QWEN_API_KEY` | 服务要求认证时从平台获取，存本机忽略文件或部署平台 Secrets |
+| `INDEX_DIR` | 默认为 `data/index`，包含 `pilot_faiss.index` 与 `pilot_metadata.jsonl` |
+| BGE-M3 权重 | 真实检索的查询编码器，部署端需准备下载环境或缓存 |
 
-## 托管 Streamlit
+真实问答、真实 PDF 摘要、云端可访问性及 Phase 3C 评估的当前状态见[部署验收记录](DEPLOYMENT_ACCEPTANCE.md)和[后端联调手册](APP_BACKEND.md)。
 
-课程在线展示使用 [Streamlit Community Cloud 部署手册](STREAMLIT_CLOUD.md)中的专用入口 `cloud/streamlit_app.py`。该入口固定使用内置示例与按页摘录，无需配置密钥或模型权重。
+普通入口的 PDF 服务上限为 1024 MiB、30 页。大文件还需要足够内存和临时磁盘空间。扫描件 OCR 不在当前范围。
 
-需要真实服务的自托管部署可以运行 `python -m streamlit run app/frontend.py --server.address 0.0.0.0 --server.port 8501`，由部署平台提供 HTTPS、访问控制和 WebSocket 转发。真实问答需要有效的 Qwen 配置和可用索引。索引文件位于 `data/index/`，包含 `pilot_faiss.index` 和 `pilot_metadata.jsonl`。
+## 界面语言和平台菜单
 
-## GitHub Pages、入口和二维码
+应用支持英文、简体中文、港澳繁体中文、西班牙文、法文、阿拉伯文和俄文。虚构问答资料和引用原文保留中文。Streamlit 自带的 Deploy 菜单和帮助链接由平台维护。
 
-展示页从 `site/` 构建，包含浏览器实际操作录屏。构建时用同一个目标地址生成入口与二维码。下面的命令预览本机部署，回环地址二维码仅用于本机验收：
+## 展示页、录屏和二维码
+
+备用录屏位于 [site/walkthrough.mp4](../site/walkthrough.mp4)。GitHub Pages 和二维码是可选发布项。先用正式身份验证页面或 Demo URL，再生成二维码。未配置线上地址时，现场可直接播放本地录屏。
 
 ```sh
 python -m pip install segno==1.6.6
-python scripts/build_showcase.py --output _site --page-url http://127.0.0.1:8511 --demo-url http://127.0.0.1:8501/?demo=1
+python scripts/build_showcase.py --output _site --page-url http://127.0.0.1:8511 --demo-url http://127.0.0.1:8501
 python -m http.server 8511 --bind 127.0.0.1 --directory _site
 ```
 
-公开发布时，在仓库 Pages 设置中选择 **GitHub Actions**。工作流进入默认分支后，手动运行 **Publish project showcase**，选择包含展示页的分支，填入实际可访问的 HTTPS Demo 地址。工作流只上传生成的静态文件。如果还没有公网应用地址，留空即可用展示页内的实机录屏作入口，二维码指向同一录屏。手机扫码联调需要手机可达的公网或局域网地址。离线时可直接播放 `site/walkthrough.mp4`。
-
-## 所有权与联调边界
-
-冯梁接管已有的 `app/model_client.py`、Qwen 服务选型和配置，并负责 RAG 与评估。学长在 `app/backend.py` 注入客户端与服务，维护交互、PDF 摘要、工具路由和应用部署。工具面板由用户选择检索或来源查询，每次提交执行一个工具；错误沿用原服务状态，用户可修改参数重试或回到问答。此演示不使用模型自主选工具。
-
-## Language support and platform documentation
-
-The Streamlit application interface supports English (default), Simplified Chinese, Hong Kong/Macau Traditional Chinese, Spanish, French, Arabic and Russian. The selected language is applied to interface labels, controlled application errors, RAG response instructions and PDF-summary instructions. The offline fixture intentionally contains fictional Chinese source text; source excerpts remain in their original language.
-
-The project showcase at `site/index.html` has its own language selector for the same seven languages. It translates the project description, walkthrough information, QR/demo labels and this deployment explanation. This is the project-controlled alternative for localized help.
-
-The Streamlit **Deploy** dialog and its built-in **Learn more** links are owned by Streamlit/the hosting provider. Their destination pages are external documentation, so this repository cannot force those third-party pages to use the application's selected language. Do not present those external pages as translated by the app.
-
-## Large PDF uploads
-
-The PDF uploader is configured for up to **1024 MiB (1 GiB) per file** through the repository-level `.streamlit/config.toml` setting `server.maxUploadSize = 1024`. Restart the Streamlit server after changing this setting. The document service independently enforces the same byte limit.
-
-The PDF workflow still accepts text-based PDFs of at most **30 pages**. The page limit is intentionally retained to bound extraction and model-generation work; a 1 GiB upload limit does not mean that scanned PDFs or arbitrarily long documents are supported.
-
-The frontend passes Streamlit's uploaded file object directly to the backend instead of calling `.getvalue()`. The document service copies the file to a temporary directory in 1 MiB chunks, opens it from disk with PyMuPDF, and removes the temporary file when extraction finishes. This avoids an additional full-size Python bytes copy, but Streamlit itself still holds the uploaded file in server memory.
-
-**Deployment capacity warning:** `server.maxUploadSize` controls the Streamlit upload limit; it does not reserve RAM, temporary disk space, or guarantee that a hosting provider accepts a 1 GiB request. The Community Cloud entrypoint sets a separate 25 MiB limit. For files approaching 1 GiB, use a self-hosted deployment with sufficient memory, disk space, and request limits.
+回环地址生成的二维码只用于本机预览。若团队启用 Pages，可选择 GitHub Actions 并运行 `Publish project showcase`。给工作流提供已验收的应用地址，或留空使用页面内的录屏。

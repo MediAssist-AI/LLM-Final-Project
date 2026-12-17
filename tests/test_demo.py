@@ -19,11 +19,16 @@ class ApplicationDemoTests(unittest.TestCase):
 
     def test_tools_and_failure_paths(self):
         backend = build_backend(mock_rag=True)
-        hits, message = run_tool(backend, "search_medical_knowledge", DEMO_QUESTION)
-        self.assertEqual(message, "")
+        hits, error = run_tool(backend, "search_medical_knowledge", DEMO_QUESTION)
+        self.assertIsNone(error)
         self.assertEqual(run_tool(backend, "get_source_evidence", hits[0]["source_id"])[0], hits)
-        self.assertEqual(run_tool(backend, "get_source_evidence", "unknown")[0], [])
-        self.assertIn("INVALID_INPUT", run_tool(backend, "search_medical_knowledge", "", 0)[1])
+        self.assertEqual(run_tool(backend, "get_source_evidence", "unknown"), ([], None))
+        hits, error = run_tool(backend, "search_medical_knowledge", "", 0)
+        self.assertEqual(hits, [])
+        self.assertEqual(error["code"], "INVALID_INPUT")
+        hits, error = run_tool(AppBackend(None, backend.documents), "search_medical_knowledge", DEMO_QUESTION)
+        self.assertEqual(hits, [])
+        self.assertEqual(error["code"], "INDEX_UNAVAILABLE")
         with self.assertRaises(BackendError):
             run_tool(backend, "unknown-tool", DEMO_QUESTION)
 

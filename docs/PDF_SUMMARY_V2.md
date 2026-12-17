@@ -43,12 +43,7 @@ For concurrent map calls, the sum of individual model latencies can exceed wall-
 
 ## Run locally
 
-From the repository root, in the existing mediassist environment:
-
-    git fetch origin
-    git switch --track origin/feature/pdf-summary-v2
-
-Run the offline/unit tests:
+From the current checkout, run the offline tests in the environment described in the [deployment guide](DEPLOYMENT.md):
 
     python -m unittest discover -s tests -p "test_document*.py" -v
     python -m unittest discover -s tests -p "test_backend_pdf_v2.py" -v

@@ -1,5 +1,6 @@
 """Run from the repository root with python -m streamlit run app/frontend.py --server.address 127.0.0.1."""
 
+from collections.abc import Callable
 from concurrent.futures import Future
 from queue import Empty, Queue
 from threading import Thread
@@ -224,9 +225,7 @@ def render_active_generation(locale: str) -> None:
             task["received_chars"] += value
 
     if task["future"].done():
-        try:
-            result = task["future"].result()
-        except Exception:
+        if task["cancel_requested"]:
             result = {
                 "status": "error",
                 "answer": "",
@@ -234,12 +233,10 @@ def render_active_generation(locale: str) -> None:
                 "evidence": [],
                 "insufficient_evidence": False,
                 "latency_ms": 0.0,
-                "error": {
-                    "code": "INTERNAL_ERROR",
-                    "message": "The request failed. Please try again.",
-                    "retryable": True,
-                },
+                "error": BackendError("GENERATION_CANCELLED").info(),
             }
+        else:
+            result = _finished_answer(task["future"])
         append_turn(
             st.session_state,
             task["conversation_id"],
@@ -264,8 +261,24 @@ def render_active_generation(locale: str) -> None:
             use_container_width=True,
         ):
             task["cancel_requested"] = True
-            task["cancellation_token"].cancel()
+            # Closing an HTTP response can wait for an in-flight read.
+            task["cancellation_token"].cancel(background=True)
             st.rerun(scope="fragment")
+
+
+def _finished_answer(future: Future) -> AnswerResult:
+    try:
+        return future.result()
+    except Exception:
+        return {
+            "status": "error",
+            "answer": "",
+            "citations": [],
+            "evidence": [],
+            "insufficient_evidence": False,
+            "latency_ms": 0.0,
+            "error": BackendError("INTERNAL_ERROR").info(),
+        }
 
 
 def question_tab(backend: AppBackend, demo: bool, locale: str) -> None:
@@ -311,10 +324,10 @@ def evidence_tab(backend: AppBackend, locale: str) -> None:
     labels = [tr(locale, "lookup_by_id"), tr(locale, "search_kb")]
     names = {labels[0]: "get_source_evidence", labels[1]: "search_medical_knowledge"}
     label = st.radio(tr(locale, "tool_choice"), labels, horizontal=True)
-    with st.form(f"source_form_{st.session_state.get('upload_epoch', 0)}"):
+    with st.form("source_form"):
         value = st.text_input(tr(locale, "source_id") if names[label] == "get_source_evidence"
                               else tr(locale, "search_question"),
-                              key=f"tool_value_{names[label]}_{st.session_state.get('upload_epoch', 0)}")
+                              key=f"tool_value_{names[label]}")
         limit = st.number_input(tr(locale, "max_chunks"), 1, 20, 5) if names[label] == "search_medical_knowledge" else 5
         lookup = st.form_submit_button(
             tr(locale, "lookup"),
@@ -322,15 +335,16 @@ def evidence_tab(backend: AppBackend, locale: str) -> None:
         )
     if lookup:
         try:
-            hits, message = run_tool(backend, names[label], value, limit)
+            hits, error = run_tool(backend, names[label], value, limit)
         except BackendError as exc:
             show_error(exc.info(), locale)
         else:
-            if message:
-                st.info(message if locale == "zh-CN" else tr(locale, "no_sources"))
-            for hit in hits:
-                show_source(hit, locale)
-            if not hits and not message:
+            if error:
+                show_error(error, locale)
+            elif hits:
+                for hit in hits:
+                    show_source(hit, locale)
+            else:
                 st.info(tr(locale, "no_sources"))
 
 
@@ -338,7 +352,9 @@ def summary_tab(
     backend: AppBackend, demo: bool, locale: str, upload_limit_mb: int | None = None,
 ) -> None:
     generation_active = st.session_state.get("active_generation") is not None
-    effective_limit_mb = upload_limit_mb if upload_limit_mb is not None else MAX_PDF_UPLOAD_MB
+    effective_limit_mb = upload_limit_mb if upload_limit_mb is not None else min(
+        MAX_PDF_UPLOAD_MB, st.get_option("server.maxUploadSize")
+    )
     st.caption(tr(locale, "pdf_caption", size=effective_limit_mb, pages=MAX_PDF_PAGES))
     st.caption(tr(locale, "pdf_offline") if demo else tr(locale, "pdf_live"))
     use_sample = False
@@ -397,7 +413,12 @@ def summary_tab(
         st.caption(tr(locale, "original_page", pages=pages))
 
 
-def main(*, demo_only: bool = False, upload_limit_mb: int | None = None) -> None:
+def main(
+    *,
+    demo_only: bool = False,
+    upload_limit_mb: int | None = None,
+    backend_factory: Callable[[bool], AppBackend] = build_backend,
+) -> None:
     st.set_page_config(page_title="MediAssist AI", page_icon="📖", layout="wide")
     if "locale" not in st.session_state:
         st.session_state["locale"] = "en"
@@ -418,7 +439,7 @@ def main(*, demo_only: bool = False, upload_limit_mb: int | None = None) -> None
     # It is intentionally not exposed as a user-facing sidebar toggle.
     demo = demo_only or st.query_params.get("demo") == "1"
     if "backend" not in st.session_state or st.session_state.get("demo") != demo:
-        st.session_state["backend"] = build_backend(mock_rag=demo)
+        st.session_state["backend"] = backend_factory(demo)
         st.session_state["demo"] = demo
         st.session_state.pop("summary_result", None)
         st.session_state.pop("summary_metrics", None)

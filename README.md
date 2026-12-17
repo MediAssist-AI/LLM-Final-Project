@@ -4,10 +4,10 @@
 
 MediAssist AI is a university LLM final project that aims to help users understand general healthcare information and patient education documents through a curated medical knowledge base and retrieval-augmented generation (RAG).
 
-> **Project status (app-backend):** The application branch includes a Streamlit UI, an injectable RAG interface, a shared Qwen client and PDF summarization. The live model and medical index still require team integration.
+> **Project status** · The Streamlit prototype includes Q&A with citations, evidence tools, session-scoped chat history, cancellation and PDF Summary V2. The no-key showcase has a dedicated entry point. Live Qwen and BGE-M3 integration and formal evaluation still need sign-off.
 > **Medical disclaimer:** This educational prototype does not provide medical diagnosis, prescriptions, individualized treatment decisions, or emergency medical care. It is not a substitute for qualified healthcare professionals.
 
-## Planned features
+## Features and next steps
 
 - Evidence-grounded medical knowledge Q&A focused on type 2 diabetes education.
 - PDF upload and structured summarization with page-level references.
@@ -47,13 +47,13 @@ flowchart TD
     C --> UI
 ```
 
-## Planned repository structure
+## Repository structure
 
 ```text
-app/          # Web interface, backend, shared model client
+app/          # Web interface, backend and shared model client
+cloud/        # Community Cloud demo entry point and lightweight dependencies
 rag/          # Medical knowledge base, retrieval, prompt and Q&A
 document/    # Uploaded PDF parsing and summarization
-agent/        # Optional tools and agent workflows
 shared/       # Common data contracts
 evaluation/   # Test sets, comparison experiments and metrics
 tests/        # Unit, contract and integration tests
@@ -70,22 +70,20 @@ See [Interface Specification](docs/INTERFACE_SPEC.md) for the proposed module bo
 4. Evaluate answer quality, retrieval, citations, safety and latency.
 5. Prepare the final demo, report, slides and reproducible setup instructions.
 
-Use `main` for the stable version, `rag-core` for RAG development and `app-backend` for application development. Changes to shared interfaces must be agreed before merging.
+Use `phase3b-3c-integration` as the shared development base. Deployment and demo work goes to `feature/deployment-demo` and is reviewed through a pull request. Agree on shared interface changes before merging.
 
-## Setup and usage
+## Run the demo
 
-From the repository root, install the application dependencies and start the UI:
+Use Python 3.11 in a new virtual environment. The [deployment guide](docs/DEPLOYMENT.md) includes copyable PowerShell commands and the browser checks.
 
 ```sh
-python -m pip install -r requirements.txt
-python -m streamlit run app/frontend.py --server.address 127.0.0.1
+python -m pip install -r cloud/requirements.txt
+python -m streamlit run cloud/streamlit_app.py --server.address 127.0.0.1
 ```
 
-The UI listens on `127.0.0.1:8501`. Open `/?demo=1` for offline synthetic Q&A and page-cited PDF excerpts. Configure the Qwen service using `.env.example` for PDF summaries. See the [app-backend integration guide](docs/APP_BACKEND.md) for ports, the five service interfaces, test commands and real RAG integration.
+Open [the local demo](http://127.0.0.1:8501). Q&A and evidence use a fictional source. The PDF tab extracts text and shows the physical source pages. The demo needs no model credentials.
 
-To host the no-key demo on Streamlit Community Cloud, use `cloud/streamlit_app.py`. Follow the [Community Cloud guide](docs/STREAMLIT_CLOUD.md) for repository settings and a demo checklist.
-
-See [V2 application deployment and demo](docs/DEPLOYMENT.md) for the interactive demo, GitHub Pages, QR code and recorded walkthrough. Feng Liang maintains the existing shared Qwen client. The app team maintains orchestration, document processing, tools and application hosting.
+For online hosting, follow the [Streamlit Community Cloud guide](docs/STREAMLIT_CLOUD.md). For the presentation, see the [demo runbook and sample materials](docs/DEMO_RUNBOOK.md). The full RAG and model runtime uses the root dependency file and the separate setup in the [deployment guide](docs/DEPLOYMENT.md). See the [application integration guide](docs/APP_BACKEND.md) for service interfaces and configuration.
 
 ## Data and safety
 

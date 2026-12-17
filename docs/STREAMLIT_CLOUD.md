@@ -10,17 +10,19 @@
 | 字段 | 填写内容 |
 | --- | --- |
 | Repository | `UTL-cpu/LLM-Final-Project` |
-| Branch | `feature/streamlit-cloud` |
+| Branch | `feature/deployment-demo` |
 | Main file path | `cloud/streamlit_app.py` |
 | Python version | 在 Advanced settings 选择 `3.11` |
 | Secrets | 留空 |
 | App URL | 可选可用的应用名，最终以平台生成的 `.streamlit.app` 地址为准 |
 
+使用 GitHub URL 输入框时，直接填写[部署分支的 Python 入口文件链接](https://github.com/UTL-cpu/LLM-Final-Project/blob/feature/deployment-demo/cloud/streamlit_app.py)。
+
 平台会优先读取和入口同目录的 `cloud/requirements.txt`。展示入口无需安装模型权重或 FAISS，也无需在链接中添加 `?demo=1`。根目录的完整依赖继续供本地开发和真实服务使用。
 
 ## 部署后核对
 
-1. 用无痕窗口打开最终链接。若出现登录页，请在应用分享设置中授权老师使用的邮箱，再用受邀身份核对。公开访问取决于应用分享设置和私有仓库权限。
+1. 用无痕窗口打开最终链接。若出现登录页，请在应用分享设置中授权老师使用的邮箱，再用受邀身份核对。即使 GitHub 仓库公开，也需要核对 Streamlit 应用的分享权限。
 2. 点击内置问答示例并展开引用，确认来源编号为 `demo-p001-c001`，页码为 1。输入其他普通问题，确认显示证据不足。
 3. 在 PDF 标签页运行内置两页示例。也可下载该示例后重新上传，确认显示第 1、2 页原文页码。
 4. 遇到冷启动时按页面提示唤醒应用。答辩前提前打开一次，并保留现有录屏作为备用。
