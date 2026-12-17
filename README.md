@@ -78,10 +78,12 @@ From the repository root, install the application dependencies and start the UI:
 
 ```sh
 python -m pip install -r requirements.txt
-python -m streamlit run app/frontend.py
+python -m streamlit run app/frontend.py --server.address 127.0.0.1
 ```
 
 The UI listens on `127.0.0.1:8501`. Open `/?demo=1` for offline synthetic Q&A and page-cited PDF excerpts. Configure the Qwen service using `.env.example` for PDF summaries. See the [app-backend integration guide](docs/APP_BACKEND.md) for ports, the five service interfaces, test commands and real RAG integration.
+
+To host the no-key demo on Streamlit Community Cloud, use `cloud/streamlit_app.py`. Follow the [Community Cloud guide](docs/STREAMLIT_CLOUD.md) for repository settings and a demo checklist.
 
 See [V2 application deployment and demo](docs/DEPLOYMENT.md) for the interactive demo, GitHub Pages, QR code and recorded walkthrough. Feng Liang maintains the existing shared Qwen client. The app team maintains orchestration, document processing, tools and application hosting.
 

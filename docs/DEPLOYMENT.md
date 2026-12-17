@@ -6,7 +6,7 @@
 
 ```sh
 python -m pip install -r requirements.txt
-python -m streamlit run app/frontend.py
+python -m streamlit run app/frontend.py --server.address 127.0.0.1
 ```
 
 普通地址 `http://127.0.0.1:8501` 使用已配置的真实服务。开发人员可额外打开 `http://127.0.0.1:8501/?demo=1` 进入隐藏的离线演示模式；该模式使用虚构问答资料，文档处理仍执行真实 PDF 校验和页面解析，随后按页摘录。离线模式不再作为普通用户的侧栏开关显示。
@@ -28,7 +28,9 @@ python -m streamlit run app/frontend.py
 
 ## 托管 Streamlit
 
-使用 Streamlit Community Cloud 时选择包含这些改动的仓库分支，入口填 `app/frontend.py`，Python 选 3.10，安装根目录的 `requirements.txt`。该依赖文件包含应用、PDF 处理和 CPU 版 RAG 的直接运行依赖（FlagEmbedding、faiss-cpu、NumPy）；首次运行 BGE-M3 时仍需下载模型权重。把部署方提供的模型配置放在平台 Secrets（顶层的 `QWEN_BASE_URL`、`QWEN_MODEL` 和按需的 `QWEN_API_KEY`）。自托管运行 `python -m streamlit run app/frontend.py --server.address 0.0.0.0 --server.port 8501`，由平台提供 HTTPS 和 WebSocket 转发。部署后检验 `/_stcore/health` 及上述用户流程。隐藏离线演示可通过 `?demo=1` 访问；普通用户界面不显示离线演示切换开关。真实问答需要有效的 Qwen 配置和可用索引。索引文件位于 `data/index/`；请确保部署时这两个文件（`pilot_faiss.index`、`pilot_metadata.jsonl`）可用。
+课程在线展示使用 [Streamlit Community Cloud 部署手册](STREAMLIT_CLOUD.md)中的专用入口 `cloud/streamlit_app.py`。该入口固定使用内置示例与按页摘录，无需配置密钥或模型权重。
+
+需要真实服务的自托管部署可以运行 `python -m streamlit run app/frontend.py --server.address 0.0.0.0 --server.port 8501`，由部署平台提供 HTTPS、访问控制和 WebSocket 转发。真实问答需要有效的 Qwen 配置和可用索引。索引文件位于 `data/index/`，包含 `pilot_faiss.index` 和 `pilot_metadata.jsonl`。
 
 ## GitHub Pages、入口和二维码
 
@@ -62,4 +64,4 @@ The PDF workflow still accepts text-based PDFs of at most **30 pages**. The page
 
 The frontend passes Streamlit's uploaded file object directly to the backend instead of calling `.getvalue()`. The document service copies the file to a temporary directory in 1 MiB chunks, opens it from disk with PyMuPDF, and removes the temporary file when extraction finishes. This avoids an additional full-size Python bytes copy, but Streamlit itself still holds the uploaded file in server memory.
 
-**Deployment capacity warning:** `server.maxUploadSize` controls the Streamlit upload limit; it does not reserve RAM, temporary disk space, or guarantee that a hosting provider accepts a 1 GiB request. Streamlit Community Cloud may run out of app resources on very large uploads. Test with smaller PDFs first, and use a self-hosted deployment with sufficient memory, disk space, and request limits for files approaching 1 GiB.
+**Deployment capacity warning:** `server.maxUploadSize` controls the Streamlit upload limit; it does not reserve RAM, temporary disk space, or guarantee that a hosting provider accepts a 1 GiB request. The Community Cloud entrypoint sets a separate 25 MiB limit. For files approaching 1 GiB, use a self-hosted deployment with sufficient memory, disk space, and request limits.

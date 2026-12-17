@@ -49,11 +49,11 @@
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m streamlit run app/frontend.py
+.\.venv\Scripts\python.exe -m streamlit run app/frontend.py --server.address 127.0.0.1
 ```
 
-- **离线问答联调**　开启侧栏「离线演示」，输入“示例资料的主题是什么？”，核对 `demo-p001-c001`、第 1 页和对应原文。其他问题返回证据不足。Mock 使用虚构文本，仅验证接口。
-- **真实问答联调**　关闭 Mock，准备队友的 `rag.service`、对应索引和模型配置。索引或模块缺失会显示知识库未就绪。
+- **离线问答联调**　打开 `http://127.0.0.1:8501/?demo=1`，输入“示例资料的主题是什么？”，核对 `demo-p001-c001`、第 1 页和对应原文。其他问题返回证据不足。Mock 使用虚构文本，仅验证接口。
+- **真实问答联调**　打开不带 `?demo=1` 的地址，准备队友的 `rag.service`、对应索引和模型配置。索引或模块缺失会显示知识库未就绪。
 - **文档联调**　上传一份公开或虚构的文字型 PDF，验证要点的页码能回到原文。在线模式调用共享模型，离线演示模式按真实页码摘录。
 - **端口冲突**　如 8501 正在运行其他应用，在上述启动命令末尾添加 `--server.port 8502`，打开 `http://127.0.0.1:8502`。
 

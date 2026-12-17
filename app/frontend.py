@@ -1,4 +1,4 @@
-"""Run from the repository root with python -m streamlit run app/frontend.py."""
+"""Run from the repository root with python -m streamlit run app/frontend.py --server.address 127.0.0.1."""
 
 from concurrent.futures import Future
 from queue import Empty, Queue
@@ -21,7 +21,7 @@ from app.mock_rag import DEMO_QUESTION
 from app.tools import run_tool
 from app.i18n import error_message, translate as tr
 from shared.locales import LANGUAGE_NAMES
-from shared.limits import MAX_PDF_UPLOAD_BYTES
+from shared.limits import MAX_PDF_PAGES, MAX_PDF_UPLOAD_MB
 from shared.contracts import AnswerResult, ErrorInfo, Evidence
 from shared.cancellation import CancellationToken
 
@@ -334,14 +334,18 @@ def evidence_tab(backend: AppBackend, locale: str) -> None:
                 st.info(tr(locale, "no_sources"))
 
 
-def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
+def summary_tab(
+    backend: AppBackend, demo: bool, locale: str, upload_limit_mb: int | None = None,
+) -> None:
     generation_active = st.session_state.get("active_generation") is not None
-    st.caption(tr(locale, "pdf_caption"))
+    effective_limit_mb = upload_limit_mb if upload_limit_mb is not None else MAX_PDF_UPLOAD_MB
+    st.caption(tr(locale, "pdf_caption", size=effective_limit_mb, pages=MAX_PDF_PAGES))
     st.caption(tr(locale, "pdf_offline") if demo else tr(locale, "pdf_live"))
     use_sample = False
     if demo:
         st.download_button(tr(locale, "download_sample"), sample_pdf(),
                            "reading-card.pdf", "application/pdf")
+    upload_options = {"max_upload_size": upload_limit_mb} if upload_limit_mb is not None else {}
     uploaded = st.file_uploader(
         tr(locale, "upload_label"),
         type=["pdf"],
@@ -350,12 +354,13 @@ def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
             st.session_state.pop("summary_result", None),
             st.session_state.pop("summary_metrics", None),
         ),
+        **upload_options,
     )
-    upload_too_large = uploaded is not None and uploaded.size > MAX_PDF_UPLOAD_BYTES
+    upload_too_large = uploaded is not None and uploaded.size > effective_limit_mb * 1024 ** 2
     if uploaded is not None and not upload_too_large:
         st.caption(tr(locale, "selected_file_size", size=f"{uploaded.size / (1024 ** 2):,.1f}"))
     if upload_too_large:
-        st.error(tr(locale, "error_PDF_TOO_LARGE"))
+        show_error({"code": "PDF_TOO_LARGE", "message": "", "retryable": False}, locale)
     if demo and uploaded is None:
         use_sample = st.button(
             tr(locale, "use_sample"), disabled=generation_active
@@ -392,7 +397,7 @@ def summary_tab(backend: AppBackend, demo: bool, locale: str) -> None:
         st.caption(tr(locale, "original_page", pages=pages))
 
 
-def main() -> None:
+def main(*, demo_only: bool = False, upload_limit_mb: int | None = None) -> None:
     st.set_page_config(page_title="MediAssist AI", page_icon="📖", layout="wide")
     if "locale" not in st.session_state:
         st.session_state["locale"] = "en"
@@ -411,7 +416,7 @@ def main() -> None:
 
     # Developer-only offline fixture: open the app with ?demo=1.
     # It is intentionally not exposed as a user-facing sidebar toggle.
-    demo = st.query_params.get("demo") == "1"
+    demo = demo_only or st.query_params.get("demo") == "1"
     if "backend" not in st.session_state or st.session_state.get("demo") != demo:
         st.session_state["backend"] = build_backend(mock_rag=demo)
         st.session_state["demo"] = demo
@@ -432,7 +437,7 @@ def main() -> None:
     with questions:
         question_tab(backend, demo, locale)
     with documents:
-        summary_tab(backend, demo, locale)
+        summary_tab(backend, demo, locale, upload_limit_mb)
     with evidence:
         evidence_tab(backend, locale)
 
