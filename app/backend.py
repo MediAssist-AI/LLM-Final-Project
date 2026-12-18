@@ -203,8 +203,11 @@ def _warmup_rag(rag: RAG) -> None:
 
 
 def build_backend(mock_rag: bool = False) -> AppBackend:
-    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
-    client = DemoDocumentModel() if mock_rag else QwenClient.from_env()
+    if mock_rag:
+        client = DemoDocumentModel()
+    else:
+        load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
+        client = QwenClient.from_env()
     documents = DocumentService(model_client=client)
     documents_v2 = DocumentSummaryServiceV2(model_client=client)
     if mock_rag:

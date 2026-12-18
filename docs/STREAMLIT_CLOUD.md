@@ -1,0 +1,39 @@
+# MediAssist AI 在线展示部署手册
+
+本入口用于 Streamlit Community Cloud 免费托管。打开应用即可体验内置示例问答、证据工具和 PDF 按页摘录。问答使用虚构资料，PDF 需要有文字层，每份最多 25 MiB、30 页。请选择公开或虚构的文件。真实 Qwen 问答、BGE-M3 检索和模型生成摘要继续单独联调。
+
+## 在 Community Cloud 创建应用
+
+1. 登录 [Streamlit Community Cloud](https://share.streamlit.io/)，连接有权访问项目的 GitHub 账号。在 **Create app** 中选择从 GitHub 部署现有应用。若仓库不可选，请检查 GitHub 授权是否包含该仓库。
+2. 填入下表，点击 **Deploy**。如果之前已创建过应用，确认它读取的是这一分支和入口。
+
+| 字段 | 填写内容 |
+| --- | --- |
+| Repository | `UTL-cpu/LLM-Final-Project` |
+| Branch | `feature/deployment-demo` |
+| Main file path | `cloud/streamlit_app.py` |
+| Python version | 在 Advanced settings 选择 `3.11` |
+| Secrets | 留空 |
+| App URL | 可选可用的应用名，最终以平台生成的 `.streamlit.app` 地址为准 |
+
+使用 GitHub URL 输入框时，直接填写[部署分支的 Python 入口文件链接](https://github.com/UTL-cpu/LLM-Final-Project/blob/feature/deployment-demo/cloud/streamlit_app.py)。
+
+平台会优先读取和入口同目录的 `cloud/requirements.txt`。展示入口无需安装模型权重或 FAISS，也无需在链接中添加 `?demo=1`。根目录的完整依赖继续供本地开发和真实服务使用。
+
+## 部署后核对
+
+1. 用无痕窗口打开最终链接。若出现登录页，请在应用分享设置中授权老师使用的邮箱，再用受邀身份核对。即使 GitHub 仓库公开，也需要核对 Streamlit 应用的分享权限。
+2. 点击内置问答示例并展开引用，确认来源编号为 `demo-p001-c001`，页码为 1。输入其他普通问题，确认显示证据不足。
+3. 在 PDF 标签页运行内置两页示例。也可下载该示例后重新上传，确认显示第 1、2 页原文页码。
+4. 遇到冷启动时按页面提示唤醒应用。答辩前提前打开一次，并保留现有录屏作为备用。
+
+## 在本地预览同一入口
+
+在仓库根目录用 Python 3.11 的独立环境执行：
+
+```powershell
+python -m pip install -r cloud/requirements.txt
+python -m streamlit run cloud/streamlit_app.py --server.address 127.0.0.1
+```
+
+打开 [http://127.0.0.1:8501](http://127.0.0.1:8501)。若云端构建失败，先通过应用日志核对分支、入口、Python 版本和实际读取的依赖文件。
