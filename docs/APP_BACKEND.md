@@ -1,12 +1,12 @@
-# app-backend 联调手册
+# 应用后端联调手册
 
-运行以下命令时，请在 `app-backend` 分支的仓库根目录操作。`main` 上的这份手册供团队查阅。接口字段以[公共规范](INTERFACE_SPEC.md)和 [app-backend 的 Python 类型定义](https://github.com/UTL-cpu/LLM-Final-Project/blob/app-backend/shared/contracts.py)为准。
+团队基线为 `phase3b-3c-integration`。请在实际检出的功能分支仓库根目录运行命令。接口字段以[公共规范](INTERFACE_SPEC.md)和 [Python 类型定义](../shared/contracts.py)为准。
 
 ## 部署端口
 
 | 结构图中的连接 | 通信方式 | 需要配置什么 |
 | --- | --- | --- |
-| 浏览器 → Streamlit | HTTP / WebSocket，共用一个本机监听端口 | 本分支默认 `127.0.0.1:8501`，启动时可用 `--server.port` 覆盖。 |
+| 浏览器 → Streamlit | HTTP / WebSocket，共用一个本机监听端口 | 本机使用 `--server.address 127.0.0.1`，默认端口 8501，可用 `--server.port` 覆盖。 |
 | Streamlit → Backend → Medical RAG / Document Assistant | 同一 Python 进程内调用服务对象 | 不分配 TCP 端口。后端按用户选择分发问答或摘要任务。 |
 | Medical RAG → BGE-M3 / FAISS，Document Assistant → PyMuPDF | 本地模型、索引文件及 PDF 解析库 | FAISS 索引目录由 `INDEX_DIR` 指定。上传 PDF 按请求处理。 |
 | 两条业务流程 → 共享 Qwen 云服务 | 应用向服务商发出的 HTTPS 请求 | 常规 HTTPS 目的端口为 `443`。配置 `QWEN_BASE_URL` 和 `QWEN_MODEL`，按服务要求设置 `QWEN_API_KEY`。 |
@@ -23,10 +23,10 @@
 | RAG、Document → 冯梁维护的共享 Qwen 客户端 | `generate(messages, config=None) -> GenerationResult` | 接受 `system/user/assistant` 文本消息。默认温度 0.1、最大输出 1024 tokens、60 秒超时。返回原始 `text`、`model` 与结构化状态，交由业务模块解析。 |
 | Backend / RAG → rag-core | `search_medical_knowledge(query, top_k=5) -> RetrievalResult` | 非空查询，`top_k` 为 1–20。真实检索由 rag-core 提供，证据按相似度降序。空结果与索引故障分别走 `insufficient_evidence` 和 `INDEX_UNAVAILABLE`。 |
 | UI → Backend → rag-core | `answer_question(query) -> AnswerResult` | 单轮输入。rag-core 负责检索、提示词、证据及医学边界判断。应用按状态展示，只展开 `citations` 实际引用的 `evidence`，成功答复含未知或缺失引用时返回 `MODEL_OUTPUT_INVALID`。 |
-| UI → Backend → Document | `summarize_document(file: bytes, filename="uploaded.pdf") -> SummaryResult` | 调用方传 `uploaded_file.getvalue()`。默认最多 10 MiB、30 页，接受有文字层的 PDF。输出 `document_title`、`summary`、`key_points=[{"text": ..., "pages": [1]}]`。逐批校验页码，失败时不展示部分摘要。 |
+| UI → Backend → Document | `summarize_document_v2_with_metrics(file, filename, response_language=None)` | 传 Streamlit 的文件对象和文件名。仅接受有文字层的 PDF，最多 30 页。普通入口上限 1024 MiB，云端展示入口 25 MiB。返回摘要及运行指标。摘要含 `document_title`、`summary`、`key_points=[{"text": ..., "pages": [1]}]`。逐批校验页码，失败时不展示部分摘要。 |
 | UI → Backend → rag-core | `get_source_evidence(source_id) -> Evidence 或 None` | 输入建库时生成的稳定片段 ID。命中返回文件名、物理页号和原文；未知 ID 显示“未找到来源”，索引不可读显示 `INDEX_UNAVAILABLE`。 |
 
-`rag-core` 实现真实的三项 RAG 接口。本分支提供相同签名的显式 Mock 来联调引用显示。队友的 `rag.service.RAGService` 可导入后，应用入口以 `RAGService(model_client=client, index_dir=...)` 组装真实服务，并把同一个 `client` 注入 `DocumentService`。共享的 `ModelClient` 仅要求 `generate`，使用这些接口无需供应商支持函数调用。
+`rag-core` 实现真实的三项 RAG 接口。本分支提供相同签名的显式 Mock 来联调引用显示。在真实服务模式下，应用入口以 `RAGService(model_client=client, index_dir=...)` 组装真实服务，并把同一个 `client` 注入 `DocumentService`。共享的 `ModelClient` 仅要求 `generate`，使用这些接口无需供应商支持函数调用。
 
 ## Qwen 接入与配置
 
@@ -43,23 +43,23 @@
 
 ## 本地复核
 
-从仓库根目录安装应用依赖。以下命令适用于 Windows PowerShell，本分支在 Python 3.11 上验证。
+在 Windows PowerShell 从仓库根目录启动。下列命令使用 Python 3.11 的轻量演示环境。需要验证真实服务时，按[部署说明](DEPLOYMENT.md)另建完整依赖环境。
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r cloud/requirements.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m streamlit run app/frontend.py
+.\.venv\Scripts\python.exe -m streamlit run cloud/streamlit_app.py --server.address 127.0.0.1
 ```
 
-- **离线问答联调**　开启侧栏「离线演示」，输入“示例资料的主题是什么？”，核对 `demo-p001-c001`、第 1 页和对应原文。其他问题返回证据不足。Mock 使用虚构文本，仅验证接口。
-- **真实问答联调**　关闭 Mock，准备队友的 `rag.service`、对应索引和模型配置。索引或模块缺失会显示知识库未就绪。
+- **离线问答联调**　打开 [本地演示](http://127.0.0.1:8501)，输入“示例资料的主题是什么？”，核对 `demo-p001-c001`、第 1 页和对应原文。其他问题返回证据不足。Mock 使用虚构文本，仅验证接口。
+- **真实问答联调**　从完整依赖环境启动 `app/frontend.py`，打开不带 `?demo=1` 的地址，准备队友的 `rag.service`、对应索引和模型配置。索引或模块缺失会显示知识库未就绪。
 - **文档联调**　上传一份公开或虚构的文字型 PDF，验证要点的页码能回到原文。在线模式调用共享模型，离线演示模式按真实页码摘录。
 - **端口冲突**　如 8501 正在运行其他应用，在上述启动命令末尾添加 `--server.port 8502`，打开 `http://127.0.0.1:8502`。
 
 ## 两端如何独立验收
 
-**模型端先验连接。** 从仓库根目录运行下列脚本。请在本机环境或根目录 `.env` 填入模型配置。脚本只打印状态、模型名、耗时及错误码。
+**模型端先验连接。** 以下为团队获得服务后执行的真实验收步骤。请在本机环境或根目录 `.env` 填入模型配置。脚本只打印状态、模型名、耗时及错误码。
 
 ```python
 from dotenv import load_dotenv
@@ -85,6 +85,6 @@ missing = backend.answer_question(input("资料未覆盖的问题："))
 assert missing["status"] == "insufficient_evidence" and missing["citations"] == []
 ```
 
-**应用与演示端可先离线验收。** 打开 `http://127.0.0.1:8501/?demo=1`，点击示例问题后，在「证据工具」查询 `demo-p001-c001`；在「PDF 摘要」使用两页示例，核对两个物理页号。切换到在线模式后用同一份公开或虚构 PDF 验收真实模型输出。在线须记录模型 ID、索引版本和实际结果，离线测试仅核对交互与数据契约。
+**应用与演示端可先离线验收。** 从本地展示入口点击示例问题后，在「证据工具」查询 `demo-p001-c001`；在「PDF 摘要」使用两页示例，核对两个物理页号。从真实服务入口用同一份公开或虚构 PDF 验收模型输出。在线须记录模型 ID、索引版本和实际结果，离线测试仅核对交互与数据契约。
 
-展示页、二维码、备用录屏与部署步骤见 `app-backend` 分支的 `docs/DEPLOYMENT.md`。
+展示页、二维码、备用录屏与部署步骤见[部署说明](DEPLOYMENT.md)。

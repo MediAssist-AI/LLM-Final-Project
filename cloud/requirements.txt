@@ -1,0 +1,5 @@
+# Community Cloud resolves this file before the root RAG requirements.
+# The demo uses Streamlit's per-widget upload limit.
+streamlit==1.58.0
+PyMuPDF==1.28.2
+python-dotenv==1.2.4

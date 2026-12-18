@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from threading import Event, Lock
+from threading import Event, Lock, Thread
 from typing import Callable
 
 
@@ -31,12 +31,18 @@ class CancellationToken:
         with self._lock:
             self._closers.discard(closer)
 
-    def cancel(self) -> None:
-        """Signal cancellation and close active responses to unblock their readers."""
+    def cancel(self, *, background: bool = False) -> None:
+        """Signal immediately and optionally close responses off the caller thread."""
         self._event.set()
         with self._lock:
             closers = tuple(self._closers)
             self._closers.clear()
+        if background and closers:
+            Thread(target=self._close_responses, args=(closers,), daemon=True).start()
+        else:
+            self._close_responses(closers)
+
+    def _close_responses(self, closers: tuple[Callable[[], object], ...]) -> None:
         for closer in closers:
             self._close_safely(closer)
 
