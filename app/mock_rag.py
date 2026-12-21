@@ -1,5 +1,7 @@
 """Deterministic interface fixture for the opt-in Streamlit demo."""
 
+from time import perf_counter
+
 from shared.contracts import AnswerResult, Evidence, RetrievalResult
 
 
@@ -18,6 +20,9 @@ _EVIDENCE: Evidence = {
 
 
 class MockRAGService:
+    def __init__(self, *, delay_seconds: float = 0.0) -> None:
+        self.delay_seconds = delay_seconds
+
     def get_source_evidence(self, source_id: str) -> Evidence | None:
         return _EVIDENCE.copy() if source_id == _EVIDENCE["source_id"] else None
 
@@ -38,6 +43,9 @@ class MockRAGService:
         cancellation_token=None,
         on_delta=None,
     ) -> AnswerResult:
+        started = perf_counter()
+        if self.delay_seconds and cancellation_token is not None:
+            cancellation_token.wait(self.delay_seconds)
         if cancellation_token is not None and cancellation_token.is_cancelled:
             return {
                 "status": "error",
@@ -66,6 +74,6 @@ class MockRAGService:
             "citations": [_EVIDENCE["source_id"]] if matches else [],
             "evidence": retrieval["evidence"],
             "insufficient_evidence": not matches,
-            "latency_ms": 0.0,
+            "latency_ms": (perf_counter() - started) * 1000,
             "error": None,
         }

@@ -18,6 +18,7 @@ def create_conversation(state: Any, title: str) -> str:
         "title": title,
         "turns": [],
         "is_new": True,
+        "title_revision": 0,
     }
     state["active_conversation_id"] = conversation_id
     return conversation_id
@@ -63,6 +64,7 @@ def append_turn(
             title = title[: title_limit - 1].rstrip() + "…"
         conversation["title"] = title or default_title
         conversation["is_new"] = False
+        conversation["title_revision"] = conversation.get("title_revision", 0) + 1
     return True
 
 
@@ -84,6 +86,7 @@ def rename_conversation(
         normalized_title = normalized_title[: title_limit - 1].rstrip() + "…"
 
     conversation["title"] = normalized_title
+    conversation["title_revision"] = conversation.get("title_revision", 0) + 1
     conversation["is_new"] = False
     return True
 

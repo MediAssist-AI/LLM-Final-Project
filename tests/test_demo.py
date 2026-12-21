@@ -1,9 +1,10 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from app.backend import AppBackend, BackendError, build_backend
 from app.demo import sample_pdf
-from app.mock_rag import DEMO_QUESTION
+from app.mock_rag import DEMO_QUESTION, MockRAGService
+from shared.cancellation import CancellationToken
 from app.tools import run_tool
 
 
@@ -16,6 +17,31 @@ class ApplicationDemoTests(unittest.TestCase):
         self.assertIn("阅读卡", result["key_points"][1]["text"])
         self.assertEqual(backend.summarize_document(b"broken", "invalid.pdf")["error"]["code"],
                          "PDF_INVALID")
+
+    def test_slow_demo_waits_only_for_simulated_answer(self):
+        token = CancellationToken()
+        with patch.object(token, "wait", return_value=False) as wait:
+            normal = MockRAGService().answer_question(DEMO_QUESTION, cancellation_token=token)
+            wait.assert_not_called()
+            slow = MockRAGService(delay_seconds=15).answer_question(
+                DEMO_QUESTION, cancellation_token=token,
+            )
+            wait.assert_called_once_with(15)
+        self.assertEqual(slow["status"], "ok")
+        self.assertEqual(slow["citations"], normal["citations"])
+        self.assertEqual(slow["answer"], normal["answer"])
+
+    def test_cancelled_simulation_does_not_publish_an_answer(self):
+        token = CancellationToken()
+        token.cancel()
+        partial = Mock()
+        result = MockRAGService(delay_seconds=15).answer_question(
+            DEMO_QUESTION, cancellation_token=token, on_delta=partial,
+        )
+        self.assertEqual(result["error"]["code"], "GENERATION_CANCELLED")
+        self.assertEqual(result["answer"], "")
+        self.assertEqual(result["citations"], [])
+        partial.assert_not_called()
 
     def test_tools_and_failure_paths(self):
         backend = build_backend(mock_rag=True)

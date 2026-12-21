@@ -18,6 +18,10 @@ class CancellationToken:
     def is_cancelled(self) -> bool:
         return self._event.is_set()
 
+    def wait(self, timeout: float) -> bool:
+        """Return as soon as cancellation is requested, or False on timeout."""
+        return self._event.wait(timeout)
+
     def register_closer(self, closer: Callable[[], object]) -> None:
         """Register a response.close callback, closing it immediately if already cancelled."""
         with self._lock:

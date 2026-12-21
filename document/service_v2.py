@@ -393,6 +393,7 @@ class DocumentSummaryServiceV2:
             pages_without_text = [
                 page.page for page in pages if not page.content.strip()
             ]
+            metrics["pages_without_text"] = pages_without_text
             page_payload = [
                 {"page": page.page, "content": page.content}
                 for page in pages if page.content.strip()

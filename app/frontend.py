@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from concurrent.futures import Future
+from dataclasses import replace
 from queue import Empty, Queue
 from threading import Thread
 from urllib.parse import urlsplit
@@ -18,9 +19,9 @@ from app.conversations import (
     rename_conversation,
 )
 from app.demo import sample_pdf
-from app.mock_rag import DEMO_QUESTION
+from app.mock_rag import DEMO_QUESTION, MockRAGService
 from app.tools import run_tool
-from app.i18n import error_message, translate as tr
+from app.i18n import error_message, format_file_size, translate as tr
 from shared.locales import LANGUAGE_NAMES
 from shared.limits import MAX_PDF_PAGES, MAX_PDF_UPLOAD_MB
 from shared.contracts import AnswerResult, ErrorInfo, Evidence
@@ -107,12 +108,12 @@ def render_chat_sidebar(locale: str) -> None:
 
     active_id = st.session_state["active_conversation_id"]
     for conversation_id, conversation in list(conversations.items()):
-        title = conversation.get("title") or tr(locale, "new_chat")
-        if len(title) > 34:
-            title = title[:33] + "…"
+        new_chat = conversation.get("is_new", False)
+        title = tr(locale, "new_chat") if new_chat else conversation["title"]
+        revision = locale if new_chat else conversation.get("title_revision", 0)
         select_col, actions_col = st.sidebar.columns([0.84, 0.16], gap="small")
         if select_col.button(
-            title,
+            title[:33] + "…" if len(title) > 34 else title,
             key=f"open_chat_{conversation_id}",
             type="primary" if conversation_id == active_id else "secondary",
             use_container_width=True,
@@ -129,9 +130,10 @@ def render_chat_sidebar(locale: str) -> None:
         ):
             title_input = st.text_input(
                 tr(locale, "chat_title"),
-                value=conversation.get("title") or tr(locale, "new_chat"),
+                value=title,
                 max_chars=36,
-                key=f"rename_input_{conversation_id}",
+                # Streamlit keeps the widget's previous value when its key is unchanged.
+                key=f"rename_input_{conversation_id}_{revision}",
             )
             if st.button(
                 tr(locale, "rename_chat"),
@@ -182,8 +184,11 @@ def _answer_worker(
 
 
 def start_answer_generation(
-    backend: AppBackend, query: str, locale: str, conversation_id: str
+    backend: AppBackend, query: str, locale: str, conversation_id: str, *, simulate: bool = False,
 ) -> None:
+    if simulate:
+        # Never delay normal questions or use the configured model for a simulation.
+        backend = replace(backend, rag=MockRAGService(delay_seconds=15))
     cancellation_token = CancellationToken()
     updates: Queue = Queue()
     future: Future = Future()
@@ -198,6 +203,7 @@ def start_answer_generation(
         "future": future,
         "received_chars": 0,
         "cancel_requested": False,
+        "simulate": simulate,
     }
     st.session_state["active_generation"] = task
     worker = Thread(
@@ -253,7 +259,7 @@ def render_active_generation(locale: str) -> None:
     if task["cancel_requested"]:
         status_col.caption(tr(locale, "stopping_generation"))
     else:
-        status_col.caption(tr(locale, status_key))
+        status_col.caption(tr(locale, "stop_demo_status" if task.get("simulate") else status_key))
         if stop_col.button(
             tr(locale, "stop_generation"),
             key=f"stop_generation_{task['id']}",
@@ -300,23 +306,25 @@ def question_tab(backend: AppBackend, demo: bool, locale: str) -> None:
     if active_task is not None and active_task["conversation_id"] == conversation_id:
         with st.chat_message("user"):
             st.text(active_task["query"])
-        with st.chat_message("assistant"):
-            status_key = (
-                "generation_streaming"
-                if active_task["received_chars"]
-                else "generation_searching"
-            )
-            st.caption(tr(locale, status_key))
+        if active_task.get("simulate"):
+            # Keep Stop beside the simulated turn even in a long chat.
+            render_active_generation(locale)
+        else:
+            with st.chat_message("assistant"):
+                status_key = "generation_streaming" if active_task["received_chars"] else "generation_searching"
+                st.caption(tr(locale, status_key))
 
-    example = demo and st.button(
-        tr(locale, "run_example"), disabled=active_task is not None
-    )
+    example = simulate = False
+    if demo:
+        normal_col, slow_col = st.columns(2)
+        example = normal_col.button(tr(locale, "run_example"), disabled=active_task is not None)
+        simulate = slow_col.button(tr(locale, "run_stop_demo"), disabled=active_task is not None)
     typed = st.chat_input(
         tr(locale, "ask_placeholder"), disabled=active_task is not None
     )
-    query = DEMO_QUESTION if example else typed
+    query = DEMO_QUESTION if example or simulate else typed
     if query and active_task is None:
-        start_answer_generation(backend, query, locale, conversation_id)
+        start_answer_generation(backend, query, locale, conversation_id, simulate=simulate)
         st.rerun()
 
 
@@ -374,7 +382,7 @@ def summary_tab(
     )
     upload_too_large = uploaded is not None and uploaded.size > effective_limit_mb * 1024 ** 2
     if uploaded is not None and not upload_too_large:
-        st.caption(tr(locale, "selected_file_size", size=f"{uploaded.size / (1024 ** 2):,.1f}"))
+        st.caption(tr(locale, "selected_file_size", size=format_file_size(uploaded.size)))
     if upload_too_large:
         show_error({"code": "PDF_TOO_LARGE", "message": "", "retryable": False}, locale)
     if demo and uploaded is None:
@@ -404,7 +412,13 @@ def summary_tab(
         show_error(result["error"], locale)
         return
     st.subheader(result["document_title"])
-    st.markdown(result["summary"])
+    if demo:
+        st.markdown(tr(locale, "demo_pdf_summary"))
+        missing = st.session_state.get("summary_metrics", {}).get("pages_without_text", [])
+        if missing:
+            st.warning(tr(locale, "demo_skipped_pages", pages=", ".join(map(str, missing))))
+    else:
+        st.markdown(result["summary"])
     st.caption(f"{result['latency_ms'] / 1000:.1f} s")
     st.markdown("**" + tr(locale, "summary_points") + "**")
     for item in result["key_points"]:
@@ -448,7 +462,8 @@ def main(
     render_chat_sidebar(locale)
 
     # Keep Stop visible near the top of the app while an answer is running.
-    if st.session_state.get("active_generation") is not None:
+    active = st.session_state.get("active_generation")
+    if active is not None and not active.get("simulate"):
         render_active_generation(locale)
 
     backend = st.session_state["backend"]
