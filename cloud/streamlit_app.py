@@ -4,7 +4,9 @@ import sys
 from pathlib import Path
 
 # Streamlit adds the entrypoint directory to sys.path. The shared app lives above it.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = str(Path(__file__).resolve().parents[1])
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
 
 from app.frontend import main
 

@@ -45,3 +45,6 @@
 | [03 证据工具](demo/03-evidence-tool.png) | 按 ID 核对来源原文 |
 | [04 PDF 摘要](demo/04-pdf-summary.png) | 上传两页样例并核对原文页码 |
 | [05 取消生成](demo/05-stop-generation.png) | 查看本机测试替身返回的停止状态 |
+| [06 模拟慢速回答](demo/06-simulated-answer.png) | 不调用模型，展示停止按钮和等待提示 |
+| [07 中文 PDF 结果](demo/07-zh-pdf.png) | 核对演示说明、两条摘录和物理页码 |
+| [08 对话名称](demo/08-title-prefill.png) | 查看首次问答后的标题预填 |
