@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#123f3b">
+  <title>MediAssist · 健康工作台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23123f3b'/%3E%3Cpath fill='%23c4edc4' d='M16 16Q5 16 5 5Q16 5 16 16Q16 5 27 5Q27 16 16 16Q27 16 27 27Q16 27 16 16Q16 27 5 27Q5 16 16 16Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/forms.js" defer></script>
+  <script src="/static/intake.js" defer></script>
+  <link rel="stylesheet" href="/static/quickcheck.css">
+  <script src="/static/quickcheck.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="mark" viewBox="0 0 32 32">
+        <g fill="currentColor" stroke="none">
+          <path id="petal" d="M15 15C8 15 3 11 3 3c8 0 12 5 12 12Z"/>
+          <use href="#petal" transform="rotate(90 16 16)"/>
+          <use href="#petal" transform="rotate(180 16 16)"/>
+          <use href="#petal" transform="rotate(270 16 16)"/>
+        </g>
+      </symbol>
+      <symbol id="botany" viewBox="0 0 380 270" fill="none" stroke="currentColor" stroke-width="1.1">
+        <defs>
+          <g id="leaf">
+            <path fill="currentColor" fill-opacity=".085" d="M0 0Q-36-71 25-129Q61-48 0 0Z"/>
+            <path d="M0 0Q-36-71 25-129Q61-48 0 0ZM0 0Q1-70 25-129M1-17Q-13-35-15-57M3-33Q-11-54-12-78M6-51Q-5-72-5-95M11-74Q5-92 8-111M1-12Q21-31 31-64M3-30Q26-55 33-86M6-51Q24-72 31-105M11-74Q24-92 27-120"/>
+          </g>
+        </defs>
+        <circle cx="196" cy="168" r="134" opacity=".36"/>
+        <circle cx="196" cy="168" r="142" stroke-dasharray="1 5" opacity=".52"/>
+        <circle cx="271" cy="76" r="32" fill="#f4b17f" stroke="none"/>
+        <path d="M67 289Q188 215 208 54M121 246Q95 193 99 136M144 222Q211 216 280 153M179 164L155 104M181 160Q196 130 222 121M76 279Q147 256 212 252M104 257L57 216" stroke-width="2"/>
+        <use href="#leaf" transform="translate(206 68) rotate(19) scale(.53)"/>
+        <use href="#leaf" transform="translate(202 89) rotate(-40) scale(.69)"/>
+        <use href="#leaf" transform="translate(198 110) rotate(46) scale(.56)"/>
+        <use href="#leaf" transform="translate(215 126) rotate(59) scale(1.04)"/>
+        <use href="#leaf" transform="translate(163 124) rotate(-36) scale(.65)"/>
+        <use href="#leaf" transform="translate(176 162) rotate(-59) scale(.75)"/>
+        <use href="#leaf" transform="translate(166 187) rotate(20) scale(.68)"/>
+        <use href="#leaf" transform="translate(104 193) rotate(-14) scale(.77)"/>
+        <use href="#leaf" transform="translate(112 222) rotate(-64) scale(.95)"/>
+        <use href="#leaf" transform="translate(120 240) rotate(4) scale(.65)"/>
+        <use href="#leaf" transform="translate(70 227) rotate(-72) scale(.65)"/>
+        <use href="#leaf" transform="translate(256 174) rotate(57) scale(.97)"/>
+        <use href="#leaf" transform="translate(210 201) rotate(78) scale(1.1)"/>
+        <use href="#leaf" transform="translate(199 205) rotate(23) scale(.58)"/>
+        <use href="#leaf" transform="translate(159 220) rotate(92) scale(.82)"/>
+        <use href="#leaf" transform="translate(209 252) rotate(71) scale(.98)"/>
+        <use href="#leaf" transform="translate(172 255) rotate(102) scale(.91)"/>
+      </symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+      <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+      <symbol id="up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+      <symbol id="change" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4"/></symbol>
+      <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 5 5"/></symbol>
+      <symbol id="chat" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 1-13 8l-5 1 1.2-5A9 9 0 1 1 21 11Z"/><path d="M9 11h.1M12 11h.1M15 11h.1"/></symbol>
+      <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 6 8 11 8-5 8-11V5ZM8.5 11l2.5 2.5 4.5-5"/></symbol>
+      <symbol id="profile" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 13h6m-3-3v6"/></symbol>
+      <symbol id="advice" viewBox="0 0 24 24"><path d="M10 4Q9 13 2 14q7 1 8 8 1-7 8-8-7-1-8-10Zm8-2q0 4-4 4 4 0 4 4 0-4 4-4-4 0-4-4Z"/></symbol>
+      <symbol id="memory" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 .5 6M12 7v5l3 2"/></symbol>
+      <symbol id="basic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
+      <symbol id="medical" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M8 7V4q0-1 1-1h6q1 0 1 1v3M9 14h6m-3-3v6"/></symbol>
+      <symbol id="daily" viewBox="0 0 24 24"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M19 5l-1.5 1.5M5 19l1.5-1.5M19 19l-1.5-1.5"/><circle cx="12" cy="12" r="5"/></symbol>
+      <symbol id="plan" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/></symbol>
+      <symbol id="diet" viewBox="0 0 24 24"><path d="M12 8C5 3 1 10 5 18q2 5 7 2 5 3 7-2c4-8 0-15-7-10Zm0 0c0-4-2-5-4-6m5 4q1-4 5-4-1 4-5 4Z"/></symbol>
+      <symbol id="exercise" viewBox="0 0 24 24"><path d="M2 13h5l3-9 4 16 3-9 2 2h3"/></symbol>
+      <symbol id="edit" viewBox="0 0 24 24"><path d="M4 16 17 3l4 4L8 20l-5 1Zm10-10 4 4M12 21h9"/></symbol>
+      <symbol id="delete" viewBox="0 0 24 24"><path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></symbol>
+      <symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h12"/></symbol>
+      <symbol id="image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 5-6 4 5"/></symbol>
+      <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+      <symbol id="tool" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></symbol>
+    </defs>
+  </svg>
+  <main id="entry">
+    <div class="entrance">
+      <section class="cover">
+        <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>MediAssist</div>
+        <h1>健康工作台</h1>
+        <p>整理患者档案，查阅医学原文，<br>在连续对话中了解健康建议。</p>
+        <svg class="herb" viewBox="0 0 380 270" aria-hidden="true"><use href="#botany"/></svg>
+      </section>
+      <section class="checkin">
+        <div id="directory" aria-live="polite">正在读取患者列表…</div>
+      </section>
+    </div>
+  </main>
+  <main id="desk" hidden data-pane="records">
+    <nav class="mobile" aria-label="工作区切换">
+      <button data-act="menu" aria-label="患者和会话"><svg class="icon"><use href="#menu"/></svg></button>
+      <strong id="mobile-name"></strong>
+      <button data-act="records">资料</button><button data-act="chat">对话</button>
+    </nav>
+    <button id="shade" data-act="hide-menu" aria-label="关闭侧栏" tabindex="-1"></button>
+    <aside id="sidebar" aria-label="患者和会话">
+      <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>MediAssist<button class="mobile" data-act="hide-menu" aria-label="关闭侧栏"><svg class="icon"><use href="#close"/></svg></button></div>
+      <button id="patient" data-act="switch" title="切换或新建患者"></button>
+      <button id="new-session" data-act="new-session"><svg class="icon"><use href="#plus"/></svg>新建会话</button>
+      <h2>历史会话</h2>
+      <div id="sessions"></div>
+    </aside>
+    <section id="records" aria-label="健康资料">
+      <nav id="tabs" class="bar" aria-label="资料页面"></nav>
+      <div id="sheet">
+        <div class="toolbar">
+          <label class="search"><svg class="icon"><use href="#search"/></svg><input type="search" id="query" maxlength="300" autocomplete="off" aria-label="搜索当前页"></label>
+          <button class="primary" data-act="new-record" id="add"><svg class="icon"><use href="#plus"/></svg>新增记录</button>
+        </div>
+        <div id="content"></div>
+      </div>
+    </section>
+    <section id="conversation" aria-label="与知衡对话">
+      <header class="bar"><svg class="logo" aria-hidden="true"><use href="#mark"/></svg><h2 id="model">知衡</h2></header>
+      <div id="messages" role="log" aria-label="会话内容"></div>
+      <div id="composer">
+        <form id="chat-form">
+          <div id="attachment" hidden></div>
+          <textarea id="question" rows="3" maxlength="6000" aria-label="发送消息" placeholder="输入问题，Shift + Enter 换行…"></textarea>
+          <div class="tools">
+            <input id="file" type="file" accept="image/png,image/jpeg" hidden>
+            <button type="button" data-act="file" title="上传报告，PNG 或 JPEG，不超过 4 MB"><svg class="icon"><use href="#image"/></svg>上传报告</button>
+            <button type="submit" class="primary" id="send" aria-label="发送" title="发送"><svg class="icon"><use href="#up"/></svg></button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <dialog id="passage" aria-labelledby="passage-heading"></dialog>
+  <div role="status" id="toast" hidden></div>
+  <noscript>请启用 JavaScript 后使用健康工作台。</noscript>
+</body>
+</html>

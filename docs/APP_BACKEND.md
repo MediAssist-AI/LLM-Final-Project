@@ -88,3 +88,16 @@ assert missing["status"] == "insufficient_evidence" and missing["citations"] == 
 **应用与演示端可先离线验收。** 打开 `http://127.0.0.1:8501/?demo=1`，点击示例问题后，在「证据工具」查询 `demo-p001-c001`；在「PDF 摘要」使用两页示例，核对两个物理页号。切换到在线模式后用同一份公开或虚构 PDF 验收真实模型输出。在线须记录模型 ID、索引版本和实际结果，离线测试仅核对交互与数据契约。
 
 展示页、二维码、备用录屏与部署步骤见 `app-backend` 分支的 `docs/DEPLOYMENT.md`。
+
+## 模型渠道与 9B 部署
+
+模型访问统一走 OpenAI 兼容接口（`QWEN_BASE_URL` / `QWEN_MODEL` / `QWEN_API_KEY`），
+两条渠道（DeepSeek API 已实测；自建 9B 待部署）：
+
+| 渠道 | `QWEN_BASE_URL` | `QWEN_MODEL` | 备注 |
+| --- | --- | --- | --- |
+| DeepSeek 官方 API（联调） | `https://api.deepseek.com/v1` | `deepseek-chat` | 控制台 `https://platform.deepseek.com/`，接口域名是 `api.deepseek.com` |
+| 服务器自建 9B | `http://<服务器IP>:8000/v1` | `MediAssist-9B` | 权重与完整步骤见 `proj/models/README.md` |
+
+两条渠道对应用代码完全透明，切换只改环境变量。自建渠道下推理、检索、存储全部在部署机器内，
+患者资料不外发；走官方 API 时档案存储仍在本地，但问答请求文本会发给服务商。

@@ -1,0 +1,12 @@
+{
+  "crea": {"name": "肌酐", "unit": "μmol/L", "ref_low": 57, "ref_high": 97, "source": "WS/T 404.2-2012"},
+  "egfr": {"name": "估算肾小球滤过率", "unit": "mL/min/1.73m2", "ref_low": 90, "ref_high": null, "source": "临床检验操作规程/各院检验科公示区间"},
+  "glu": {"name": "葡萄糖", "unit": "mmol/L", "ref_low": 3.9, "ref_high": 6.1, "source": "临床检验操作规程/各院检验科公示区间"},
+  "hba1c": {"name": "糖化血红蛋白", "unit": "%", "ref_low": 4.0, "ref_high": 6.0, "source": "临床检验操作规程/各院检验科公示区间"},
+  "tg": {"name": "甘油三酯", "unit": "mmol/L", "ref_low": null, "ref_high": 1.7, "source": "WS/T 404.3-2012"},
+  "hdl_c": {"name": "高密度脂蛋白胆固醇", "unit": "mmol/L", "ref_low": 1.0, "ref_high": null, "source": "WS/T 404.3-2012"},
+  "ldl_c": {"name": "低密度脂蛋白胆固醇", "unit": "mmol/L", "ref_low": null, "ref_high": 3.37, "source": "WS/T 404.3-2012"},
+  "k": {"name": "钾", "unit": "mmol/L", "ref_low": 3.5, "ref_high": 5.3, "source": "临床检验操作规程/各院检验科公示区间"},
+  "ckmb": {"name": "肌酸激酶MB同工酶", "unit": "μg/L", "ref_low": null, "ref_high": 5.0, "source": "临床检验操作规程/各院检验科公示区间"},
+  "ctni": {"name": "心肌肌钙蛋白I", "unit": "ng/mL", "ref_low": null, "ref_high": 0.034, "source": "临床检验操作规程/各院检验科公示区间"}
+}

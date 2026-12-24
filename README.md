@@ -1,102 +1,66 @@
-# MediAssist AI
+# 知衡 MediAssist AI
 
-**Evidence-Grounded Healthcare Information Assistant for Type 2 Diabetes Education**
+**面向慢病管理与患者教育的个人健康 Agent（课程最终项目）**
 
-MediAssist AI is a university LLM final project that aims to help users understand general healthcare information and patient education documents through a curated medical knowledge base and retrieval-augmented generation (RAG).
+> 仅用于合成数据的课程演示，不提供诊断、处方、个体化用药或急救替代。本演示仅监听本机，未实现账号隔离或数据库加密，请勿输入真实身份、病历或上传真实截图。
 
-> **Project status (app-backend):** The application branch includes a Streamlit UI, an injectable RAG interface, a shared Qwen client and PDF summarization. The live model and medical index still require team integration.
-> **Medical disclaimer:** This educational prototype does not provide medical diagnosis, prescriptions, individualized treatment decisions, or emergency medical care. It is not a substitute for qualified healthcare professionals.
+## 运行骨架
 
-## Planned features
-
-- Evidence-grounded medical knowledge Q&A focused on type 2 diabetes education.
-- PDF upload and structured summarization with page-level references.
-- Traceable source citations and insufficient-evidence responses.
-- Safety boundaries and privacy-conscious document handling.
-- Baseline versus RAG evaluation using a shared model and fixed test set.
-- Optional agent and tool-calling capabilities after the core application is stable.
-
-## Technology stack
-
-| Component | Planned technology |
-|---|---|
-| Language | Python |
-| LLM | Qwen Instruct |
-| Knowledge augmentation | RAG |
-| Embeddings | BGE-M3 |
-| Vector search | FAISS |
-| PDF processing | PyMuPDF |
-| Web application | Streamlit |
-
-Exact model ID, service configuration and dependency versions will be recorded after environment validation.
-
-## Architecture
-
-```mermaid
-flowchart TD
-    U[User] --> UI[Streamlit Interface]
-    UI --> B[Application Backend]
-    B --> R[RAG Service]
-    B --> D[Document Summary Service]
-    R --> K[BGE-M3 and FAISS Knowledge Base]
-    K --> R
-    R --> M[Shared Qwen Client]
-    D --> M
-    R --> C[Evidence and Safety Checks]
-    D --> C
-    C --> UI
+```bash
+python -m pip install -r workspace/requirements.txt
+python -m workspace.demo --generate data/demo --db data/workspace.sqlite3 --seed
+python -m workspace
 ```
 
-## Planned repository structure
+打开 <http://127.0.0.1:8765/>，选择 **陈亦然（合成示例）**。只需空白工作台时可跳过第二条命令；`--seed` 仅插入尚未存在的保留示例，不覆盖已编辑档案。
+
+- **手动建档/填表/检索**：不依赖模型。
+- **截图预填与对话**：需要本机 ccrouter 在 `127.0.0.1:3456/v1/messages` 提供 Messages 兼容接口，默认模型 `MiniMax-M3.1-Flash`；可用 `MEDIASSIST_MODEL` 指定其他模型。
+- 本机路由不等于离线推理；上游转发和留存策略取决于路由配置。
+- 可用 `MEDIASSIST_DB` 指定其他 SQLite 文件。
+
+## 已完成的能力
+
+1. **跨会话结构化档案**：基础档案、诊疗报告（含检验明细）、日常记录经患者确认后持久化到 SQLite；重新打开会话仍可按日期、指标和单位对比，例如两次 HbA1c。
+2. **工具化医学检索**：`search` 只返回候选原文的标题、来源与定位信息，`read` 才返回逐字原文及相邻段落；模型生成答案时必须引用本轮已读的 `[docID]`。
+3. **Harness 约束**：上下文自动汇总当前患者与最近对话；工具参数由服务端校验；引用和授权卡由后端核验；缺失引用时只允许一次修订，仍不合规则不保存提案。
+4. **患者授权写入**：模型的 `profile` / `advice` 写入只能形成待确认提案；患者点击「同意写入」后才写入正式记录，拒绝不会留下脏数据。删除会话不删除已确认的档案与建议。
+5. **安全边界**：紧急症状与越权诊断/用药请求走规则拦截；服务只接受本机、同源请求，非 GET 请求要求自定义头；上传图片仅当次识别，不写入数据库。
+
+## 离线回归与演示
+
+```bash
+# 全部测试（当前 106 项）
+python -B -m unittest discover -s tests -v
+
+# 工作台专项（当前 39 项）
+python -B -m unittest discover -s tests -p "test_workspace*.py" -v
+```
+
+`data/demo/` 包含合成病史、设备日报、检验单、出院小结和 `ground_truth.json`；图片与真值由同一组虚构数据生成，不是模型输出。`data/index/pilot_metadata.jsonl` 是 12 篇公开糖尿病教育资料切分出的 70 个片段，当前审核状态为 `pending`，仅作演示检索库，不构成临床验证。
+
+## 目录
 
 ```text
-app/          # Web interface, backend, shared model client
-rag/          # Medical knowledge base, retrieval, prompt and Q&A
-document/    # Uploaded PDF parsing and summarization
-agent/        # Optional tools and agent workflows
-shared/       # Common data contracts
-evaluation/   # Test sets, comparison experiments and metrics
-tests/        # Unit, contract and integration tests
-docs/         # Technical specifications
+workspace/      当前主演示：Flask 服务、Harness、知识库检索、SQLite 存储、表单与工具
+tests/          单元测试与集成测试
+data/           合成演示素材与试点索引（运行时 SQLite 可重新生成）
+docs/           接口、后端与部署说明；docs/WORKSPACE.md 为工作台技术说明
+app/ rag/       早期 Streamlit + RAG/PDF 摘要路线，保留用于对照
+evaluation/     检索评测与 PDF 摘要辅助测试
+shared/         数据契约、取消控制与安全规则
+third_party/    第三方素材说明与被许可使用的文件
 ```
 
-See [Interface Specification](docs/INTERFACE_SPEC.md) for the proposed module boundaries, data schemas, function signatures and integration rules. Confirm the specification before implementing dependent modules.
+## 100M 后训练方案（规划，尚未在 GPU 上执行）
 
-## Development workflow
+学生起点为 `MedSearch-R1-9B`，教师为 `Qwen3.5-122B-A10B`：80M 完整搜索轨迹做全参数 SFT，20M 可验证任务做 GRPO（50 步门控，300 步上限）。方案、预算与验收判据见提交包内的《训练方案正式版》，不在本仓库运行。
 
-1. Confirm the shared interface specification and validate the Qwen service.
-2. Develop the RAG core and application modules in parallel using mocks.
-3. Integrate the real model service, retrieval index and application.
-4. Evaluate answer quality, retrieval, citations, safety and latency.
-5. Prepare the final demo, report, slides and reproducible setup instructions.
+## 早期 Streamlit 路线
 
-Use `main` for the stable version, `rag-core` for RAG development and `app-backend` for application development. Changes to shared interfaces must be agreed before merging.
-
-## Setup and usage
-
-From the repository root, install the application dependencies and start the UI:
-
-```sh
+```bash
 python -m pip install -r requirements.txt
 python -m streamlit run app/frontend.py
 ```
 
-The UI listens on `127.0.0.1:8501`. Open `/?demo=1` for offline synthetic Q&A and page-cited PDF excerpts. Configure the Qwen service using `.env.example` for PDF summaries. See the [app-backend integration guide](docs/APP_BACKEND.md) for ports, the five service interfaces, test commands and real RAG integration.
-
-See [V2 application deployment and demo](docs/DEPLOYMENT.md) for the interactive demo, GitHub Pages, QR code and recorded walkthrough. Feng Liang maintains the existing shared Qwen client. The app team maintains orchestration, document processing, tools and application hosting.
-
-## Data and safety
-
-Use curated public healthcare education materials and synthetic demonstration PDFs. Verify sources, dates, reuse permissions and page mappings before indexing. Do not commit API keys, identifiable patient records, uploaded files, model weights or generated indexes. Uploaded documents must not automatically enter the shared medical knowledge base.
-
-## Evaluation
-
-The planned answer-level evaluation compares the same base LLM with and without retrieval augmentation. It will measure answer accuracy, citation support, unsupported claims, insufficient-evidence handling and response latency. Document summarization will be evaluated separately.
-
-A technical retrieval-only benchmark is available at [evaluation/README.md](evaluation/README.md). Run it from the repository root with:
-
-```sh
-python -m evaluation.evaluate_retrieval --index-dir data/index --top-k 5
-```
-
-It reports Recall@K, Hit Rate@K, MRR@K, threshold/abstention behaviour and retrieval latency. The current 26-case query set is provisional and its source labels require review. The pilot corpus metadata currently marks source review as pending; retrieval metrics must not be described as clinical validation or medical accuracy. This retrieval benchmark does not call Qwen.
+监听 `127.0.0.1:8501`，加 `/?demo=1` 可查看离线合成问答与带页码的 PDF 摘录。真实模型通过 `.env.example` 中的 `QWEN_BASE_URL` / `QWEN_MODEL` / `QWEN_API_KEY` 配置；详见 `docs/APP_BACKEND.md`。

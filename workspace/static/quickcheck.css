@@ -1,0 +1,57 @@
+/* A folded copy of the advice sits above the editable daily record. */
+#quick-check { --qc-hue: var(--accent); --qc-bg: #eef7f1; }
+#quick-check[data-kind="diet"] { --qc-hue: #915224; --qc-bg: #fcf4eb; }
+#quick-check[data-kind="exercise"] { --qc-hue: #316475; --qc-bg: #eff6f8; }
+#quick-check .qc-advice {
+  margin: 0;
+  background: var(--qc-bg);
+  border: 0;
+  border-left: 3px solid var(--qc-hue);
+  border-radius: 3px 9px 9px 3px;
+}
+#quick-check .qc-advice summary { color: var(--qc-hue); font-size: 14px; font-weight: 600; }
+#quick-check .qc-advice .text {
+  margin: 0 5px 0 0;
+  padding: 0 10px 10px 13px;
+  max-height: 22dvh;
+  overflow: auto;
+  outline-offset: -3px;
+}
+#quick-check .qc-inputs > .muted { margin-top: 16px; }
+#quick-check .entry-section legend { margin-bottom: 3px; }
+#quick-check .muted, #quick-check .tap-row { margin-bottom: 10px; }
+#quick-check .tap-row { align-items: center; gap: 7px; }
+#quick-check .tap-row button { flex-grow: 0; padding-inline: 14px; }
+#quick-check .fields-grid, #quick-check .fields-grid:has(> .field:nth-child(2):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+#quick-check .field:has(.tap-row) { grid-column: 1 / -1; }
+#quick-check .field .tap-row { margin: 0; }
+#quick-check .field-label { flex-wrap: wrap; }
+#quick-check .field-label small { font-variant-numeric: tabular-nums; }
+#quick-check .qc-note { margin-top: 15px; border-top: 1px solid var(--rule); padding-top: 12px; }
+#quick-check .qc-note .text { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+#quick-check [data-phrase]::before { content: '+'; font-size: 16px; }
+#quick-check [data-phrase]:is([aria-pressed="true"], [disabled])::before {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+#quick-check footer small { margin-right: auto; }
+#quick-check .qc-reload { color: var(--accent); }
+@media (max-width: 580px) {
+  #quick-check .tap-row button { padding-inline: 10px; }
+  #quick-check .field-label { align-items: flex-start; gap: 1px; flex-direction: column; }
+  #quick-check .qc-note .field-label { flex-direction: row; }
+  #quick-check .fields-grid { align-items: end; }
+  #quick-check footer:has(.qc-reload:not([hidden])) small { display: none; }
+}
+@media (max-width: 360px) {
+  #quick-check .fields-grid, #quick-check .fields-grid:has(> .field:nth-child(2):last-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
