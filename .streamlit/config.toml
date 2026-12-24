@@ -1,7 +1,24 @@
 [server]
-address = "127.0.0.1"
-port = 8501
-maxUploadSize = 1024
+maxUploadSize = 4
+
+[client]
+showErrorDetails = "none"
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#147363"
+backgroundColor = "#fafbf8"
+secondaryBackgroundColor = "#eef4ef"
+textColor = "#173b37"
+borderColor = "#d9e5dd"
+baseRadius = "0.7rem"
+
+[theme.sidebar]
+backgroundColor = "#123f3b"
+secondaryBackgroundColor = "#1f524e"
+textColor = "#f3faf5"
+primaryColor = "#8fd7b9"
+borderColor = "#46726a"

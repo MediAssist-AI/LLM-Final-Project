@@ -2,38 +2,62 @@
 
 **面向慢病管理与患者教育的个人健康 Agent（课程最终项目）**
 
-> 仅用于合成数据的课程演示，不提供诊断、处方、个体化用药或急救替代。本演示仅监听本机，未实现账号隔离或数据库加密，请勿输入真实身份、病历或上传真实截图。
+> 仅用于合成数据的课程演示，不提供诊断、处方、个体化用药或急救替代。未实现账号认证或数据库加密，请勿输入真实身份、病历或上传真实截图。
+
+## Streamlit Community Cloud 部署
+
+在 Deploy an app 的 GitHub URL 一栏粘贴以下地址。
+
+```text
+https://github.com/MediAssist-AI/LLM-Final-Project/blob/streamlit-cloud/workspace/streamlit_app.py
+```
+
+建议选择 Python 3.11 或 3.12。入口同目录的 `workspace/requirements.txt` 提供 Python 依赖，根目录的 `packages.txt` 安装合成报告所需中文字体。每个访客会话独立使用临时 SQLite 文件并预置合成档案。刷新网页或应用重启会丢失这个会话的更改。
+
+无需密钥即可演示档案、打卡和检索。要使用对话，请在 Advanced settings → Secrets 中配置以下顶层字段。填入自己的密钥，并限制应用访问范围以控制 API 用量。图片识别需要另配支持图片和工具调用的模型。
+
+```toml
+QWEN_BASE_URL = "https://api.deepseek.com/v1"
+QWEN_MODEL = "deepseek-chat"
+QWEN_API_KEY = ""
+```
 
 ## 启动方式（当前版本）
 
-### 1. 正式版：Flask 三栏工作台（演示与提交用）
+### 1. Streamlit 健康工作台
+
+Windows 下双击仓库根目录的 `start_streamlit.cmd` 即可运行。建议使用 Python 3.11。首次运行时脚本会按需创建 `.venv` 并安装工作台依赖。也可以在仓库根目录手动执行以下命令。
 
 ```bash
 python -m pip install -r workspace/requirements.txt
-cp .env.example .env          # 填入 QWEN_API_KEY；.env 不入库
+python -m streamlit run workspace/streamlit_app.py --server.address 127.0.0.1
+```
+
+打开 <http://127.0.0.1:8501/>，选择 **陈亦然（合成示例）**。如果数据库为空，点 **体验合成档案** 即可在本机添加示例。系统只在缺少示例患者时插入合成记录，保留已有的修改。也可填写昵称创建空白档案，或从门诊截图开始建档。
+
+- 左侧可切换患者、新建会话、查看历史会话。窄屏可在侧栏选择「资料」或「对话」，桌面端默认并排显示。
+- 「患者档案」按类别新增、编辑和搜索。诊疗记录支持逐项核对报告和对比同单位、同指标的两次结果。点击数值查看原记录。「今日打卡」可以自定义字段、顺序和隐藏项。
+- 「AI 建议」显示已经保存的管理、饮食和运动建议。点引用编号看原文，点「去打卡」补充今天的实际记录。模型提案只有在对话中逐张点击「同意写入」才会保存。
+- 「会话记忆」支持检索摘要、打开会话和确认删除。删除会话会清除对应消息和未确认提案，保留已确认的记录。
+- 可上传、拖入或点击粘贴区域后按 Ctrl + V 导入 PNG/JPEG，单张不超过 4 MB 和 1600 万像素。首次运行会在 `data/demo/` 补齐合成示例图，生成图片需要微软雅黑或 Noto Sans CJK 等中文字体。
+
+Streamlit 通过 `httpx.WSGITransport` 在进程内调用 `workspace/server.py` 的现有 Flask 路由。仅需启动 Streamlit，表单、SQLite 事务、版本冲突校验、模型工具、医学原文和审批逻辑与原网页共用。显式监听本机回环地址时启用持久化，数据库默认位于 `data/workspace.sqlite3`，可通过环境变量 `MEDIASSIST_DB` 改用其他文件。设置 `MEDIASSIST_SEED=1` 可在本地启动时自动添加合成档案。其他监听地址使用云端临时会话模式。
+
+### 2. 模型配置
+
+手动建档、打卡、查询档案和检查指标对比都可离线使用。对话和图片识别会将相关内容发送给配置的模型，请仅使用合成数据。
+
+将仓库根目录的 `.env.example` 复制为 `.env`，配置 `QWEN_BASE_URL`、`QWEN_MODEL`、`QWEN_API_KEY` 后重启服务。示例文件使用 DeepSeek 的文本接口。图片识别需要支持图像输入及工具调用的模型。未配置兼容接口时，程序沿用本机 ccrouter（`127.0.0.1:3456/v1/messages`）。不要提交或分享密钥。
+
+### 3. 原 Flask 网页
+
+```bash
+python -m pip install -r workspace/requirements.txt
 python -m workspace.demo --generate data/demo --db data/workspace.sqlite3 --seed
 python -m workspace
 ```
 
-打开 <http://127.0.0.1:8765/>，在进入页选择 **陈亦然（合成示例）**。只需空白工作台时可跳过第三条命令；`--seed` 仅插入尚未存在的保留示例，不覆盖已编辑档案。
-
-- **手动建档/填表/检索**：不依赖模型，可离线使用。
-- **截图预填与对话**：默认走 OpenAI 兼容渠道（`workspace/openai_api.py`），读取仓库根目录 `.env` 的
-  `QWEN_BASE_URL` / `QWEN_MODEL` / `QWEN_API_KEY`；`.env.example` 已填好 DeepSeek 官方 API
-  （`https://api.deepseek.com/v1`、`deepseek-chat`）。未配置时回退到本机 ccrouter
-  `127.0.0.1:3456/v1/messages`（Anthropic Messages）；也可用 `MEDIASSIST_PROVIDER=ccrouter` 强制指定。
-- DeepSeek 官方 API 当前模型不支持图片输入：截图书转录需改用自建 9B / vLLM 渠道，或手动填表。
-- 可用 `MEDIASSIST_DB` 指定其他 SQLite 文件。
-
-### 2. Streamlit 入口（可选，同一工作台）
-
-```bash
-python -m streamlit run workspace/streamlit_app.py --server.port 8501
-```
-
-打开 <http://127.0.0.1:8501/>。它与正式版共用同一个 SQLite 数据库、`store / forms / harness / knowledge`
-与同一套审批/引用逻辑；界面目前是按正式版重写的简化版，**视觉与交互尚未与 `workspace/static` 对齐**，
-演示仍以第 1 种的 Flask 前端为准。
+打开 <http://127.0.0.1:8765/>。已有示例数据时可跳过第二条命令。
 
 ## 已完成的能力
 
@@ -46,10 +70,10 @@ python -m streamlit run workspace/streamlit_app.py --server.port 8501
 ## 离线回归与演示
 
 ```bash
-# 全部测试（当前 106 项）
+# 全部测试（还需安装早期应用的相关依赖）
 python -B -m unittest discover -s tests -v
 
-# 工作台专项（当前 39 项）
+# 工作台专项（含 Streamlit 交互测试，模拟模型响应）
 python -B -m unittest discover -s tests -p "test_workspace*.py" -v
 ```
 
@@ -59,8 +83,10 @@ python -B -m unittest discover -s tests -p "test_workspace*.py" -v
 
 ```text
 workspace/      当前主演示：Flask 服务、Harness、知识库检索、SQLite 存储、表单与工具
-  static/       正式版前端（index.html + app.js + forms.js + intake.js + style.css）
-  streamlit_app.py  Streamlit 入口（同一逻辑的简化界面，待与 static 对齐）
+  static/       原网页前端及共用的 SVG 图标、配色
+  streamlit_app.py  Streamlit 入口，负责患者目录、工作区导航和会话选择
+  st_*.py       进程内 API 适配、档案表单、建议、打卡、截图建档和对话
+  paste/        Streamlit 图片粘贴组件
   openai_api.py OpenAI 兼容模型渠道（DeepSeek API / 自建 9B vLLM）
 tests/          单元测试与集成测试
 data/           合成演示素材与试点索引（运行时 SQLite 可重新生成）
