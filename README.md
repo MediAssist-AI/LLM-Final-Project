@@ -27,6 +27,10 @@ python -m workspace
 
 ### 2. Streamlit 入口（可选，同一工作台）
 
+**线上地址（Streamlit Community Cloud）**：<https://appapppy-jht7ez5lswralkmcyeeuyw.streamlit.app/>
+
+本地启动：
+
 ```bash
 python -m streamlit run workspace/streamlit_app.py --server.port 8501
 ```
